@@ -2,8 +2,11 @@
 name: Apps
 
 on:
-    pull_request_target:
-        types: [opened, synchronize, reopened, ready_for_review]
+    # Not with each pull request: GitHub stops what would run with rights for those of strangers.
+    schedule:
+        - cron: '*/10 * * * *'
+        # Stars, and what else changes without a pull request.
+        - cron: '17 5 * * *'
     push:
         branches: [main]
     workflow_dispatch:
@@ -12,17 +15,17 @@ permissions: {}
 
 jobs:
     check:
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name != 'push'
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        concurrency:
-            group: check-${{ github.event.pull_request.number }}
+        concurrency: { group: check }
         permissions:
             contents: write
             pull-requests: write
             issues: write
+            statuses: write
         outputs:
-            did: ${{ steps.check.outputs.did }}
+            merged: ${{ steps.check.outputs.merged }}
         steps:
             - uses: actions/checkout@v6
               with: { ref: main, fetch-depth: 0, persist-credentials: false }
@@ -35,7 +38,7 @@ jobs:
 
     list:
         needs: check
-        if: "!cancelled() && github.ref == 'refs/heads/main' && (github.event_name != 'pull_request_target' || needs.check.outputs.did == 'merged')"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || github.event.schedule == '17 5 * * *' || needs.check.outputs.merged > 0)"
         runs-on: ubuntu-latest
         timeout-minutes: 10
         # One at a time. The last one that waits has all changes of those before it.
@@ -48,6 +51,8 @@ jobs:
             - uses: actions/setup-node@v6
               with: { node-version: 26.15.0 }
             - run: node src/check.ts list "$RUNNER_TEMP/apps.json"
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
             - name: Put it on the branch list
               run: |
                   git config user.name 'github-actions[bot]'

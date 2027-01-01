@@ -15,7 +15,33 @@ Open a pull request with one new file, `apps/<owner>/<repository>.json`, with it
 }
 ```
 
-A check answers in the pull request and says what is missing. Then a person looks at the app, and when they merge it, it is on the list.
+### The page of your app
+
+Say in its `traderspost.json` what people see before they get it:
+
+```json
+{
+    "icon": "icon.png",
+    "listing": {
+        "category": "Trading",
+        "tags": ["futures", "keyboard"],
+        "about": "For traders who do not want to reach for the mouse.\n\nEach key has one job, and you choose which.",
+        "screenshots": ["docs/one.png", "docs/two.png"]
+    }
+}
+```
+
+- **category**, which each app needs: Charts, Trading, Portfolio, Analysis, Strategies, Options, Alerts or Other
+- **tags**: up to 5, in small letters. People search by them
+- **about**: up to 2000 letters. An empty line (`\\n\\n`) begins a new paragraph
+- **screenshots**: up to 5, as PNG, JPG or WebP of less than 3 MB. The first one is the large one. Show invented accounts, never your own
+- **icon**: a square picture, as PNG, JPG, WebP or SVG
+
+Who made it comes from GitHub: your name, your picture and what you say about yourself there.
+
+### What happens then
+
+A check answers in the pull request, usually within half an hour, and says what is missing. Then a person looks at the app, and when they merge it, it is on the list.
 
 ### What an app needs
 
@@ -38,13 +64,13 @@ A check answers in the pull request and says what is missing. Then a person look
 
 Change the `commit` in the file of your app, in a new pull request. People get exactly that commit, and never one that is not here.
 
-**Most updates go through by themselves**, in about a minute. A person only looks when something changed that can do harm, compared with the last version a person looked at:
+**Most updates go through by themselves**, usually within half an hour. A person only looks when something changed that can do harm, compared with the last version a person looked at:
 
 - new addresses it talks to
 - other packages, or other commands to start it
 - the part that places orders
 - code or files that a person cannot read
-- its name or its sentence
+- its name, its sentence, or the texts and pictures of its page
 
 This finds what usually comes with a bad update. It does not prove that an update is good.
 
