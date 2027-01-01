@@ -1,1 +1,1 @@
-{ "name": "community-apps", "private": true, "type": "module" }
+{ "name": "community", "private": true, "type": "module" }

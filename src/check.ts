@@ -4,10 +4,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { promisify } from 'node:util'
-import { type App, canTrade, fileOf, fileRules, type Git, isSame, ownerOf, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type App, canTrade, fileOf, fileRules, type Git, isSame, needsOf, ownerOf, piecesAt, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const run = promisify(execFile)
-export const PLACE = 'TradersPost/community-apps'
+export const PLACE = 'TradersPost/community'
 export const LABELS = { ready: 'ready to review', lacking: 'needs changes', update: 'update' } as const
 /** In the message of a merge that no person decided. */
 const BY_ITSELF = 'Merged by the check, without a person.'
@@ -31,7 +31,7 @@ const gitIn =
         return (await run('git', ['-c', 'core.symlinks=false', '-c', 'core.quotePath=false', ...args], { cwd: folder, env: { ...env, GIT_TERMINAL_PROMPT: '0' }, maxBuffer: 100_000_000, timeout: 120_000 })).stdout
     }
 
-export const look: Look = async ({ repository, commit }, before) => {
+export const look: Look = async ({ repository, commit, kind }, before) => {
     const folder = await mkdtemp(join(tmpdir(), 'app-'))
     const git = gitIn(folder)
     const get = (which: string) => git('fetch', '--quiet', '--depth', '1', `https://github.com/${repository}.git`, which)
@@ -39,12 +39,12 @@ export const look: Look = async ({ repository, commit }, before) => {
         await git('init', '--quiet')
         await get(commit)
         await git('checkout', '--quiet', '--detach', commit)
-        const rules = await fileRules(folder, commit, git)
+        const rules = await fileRules(folder, commit, git, kind)
         if (before === undefined || rules.some(({ isMet }) => !isMet)) {
             return { rules, risks: [] }
         }
 
-        return { rules, risks: await get(before).then(() => risks(before, commit, git), () => ['The version we looked at is not there any more, so nothing can be compared']) }
+        return { rules, risks: await get(before).then(() => risks(before, commit, git, kind), () => ['The version we looked at is not there any more, so nothing can be compared']) }
     } finally {
         await rm(folder, { recursive: true, force: true })
     }
@@ -74,6 +74,14 @@ const QUESTIONS = [
     'It asks before an order, or says clearly when it does not',
     'It sends nothing to other places that the person does not expect',
     'It does not look like an app of TradersPost or of a broker',
+]
+/** For indicators, strategies and widgets. The check looked at what they import and reach already. */
+const PIECE_QUESTIONS = [
+    'It does what it says, and it is good enough to show',
+    'It does not promise profit or give advice, and names no results of its own',
+    'The same bars give the same values, and nothing looks into the future',
+    'It follows its own rules on prices, and never the trades of somebody else',
+    'Its code is easy to read, and does nothing that a person does not expect',
 ]
 
 /** On the commit that was checked, so that it is not checked again. Only this repository can write it. */
@@ -140,7 +148,7 @@ export async function check(pull: Pull, api: Api, git: Git, lookAt: Look = look)
     const blob = await api('GET', `/repos/${PLACE}/git/blobs/${file.sha}`)
     const app = blob.size > 5_000 ? undefined : readApp(json(Buffer.from(blob.content, 'base64').toString()))
     if (app === undefined || fileOf(app.repository) !== file.filename) {
-        return refuse('The file does not say what it should. It needs `name`, `says`, `repository` and the full `commit`, and its place is `apps/<owner>/<repository>.json` in small letters.')
+        return refuse('The file does not say what it should. It needs `name`, `says`, `repository` and the full `commit`, and `kind` when it is no app, and its place is `apps/<owner>/<repository>.json` in small letters.')
     }
 
     const repository: Repository | undefined = await api('GET', `/repos/${app.repository}`).catch(() => undefined)
@@ -163,6 +171,9 @@ export async function check(pull: Pull, api: Api, git: Git, lookAt: Look = look)
     }
 
     if (old !== undefined) {
+        if (old.app.kind !== app.kind) {
+            risky.push('It is of another kind now')
+        }
         if (old.app.name !== app.name || old.app.says !== app.says) {
             risky.push('Its name or its sentence changed')
         }
@@ -181,7 +192,7 @@ export async function check(pull: Pull, api: Api, git: Git, lookAt: Look = look)
     const link = old === undefined ? `https://github.com/${app.repository}/tree/${app.commit}` : `https://github.com/${app.repository}/compare/${old.reviewed}...${app.commit}`
     await say(
         LABELS.ready,
-        `${old === undefined ? 'The app has what it needs. Now a person looks at it.' : `A person has to look at this update:\n\n${risky.map(one => `- ${plain(one)}`).join('\n')}`}\n\n**For the one who reviews it**, [the ${old === undefined ? 'code' : 'changes since the last review'}](${link}):\n\n${QUESTIONS.map(one => `- [ ] ${one}`).join('\n')}\n\nMerge this to put it on the list. To say no, write why and close it.\n\n<details><summary>What the check looked at</summary>\n\n${written(rules)}\n\n</details>`,
+        `${old === undefined ? 'The app has what it needs. Now a person looks at it.' : `A person has to look at this update:\n\n${risky.map(one => `- ${plain(one)}`).join('\n')}`}\n\n**For the one who reviews it**, [the ${old === undefined ? 'code' : 'changes since the last review'}](${link}):\n\n${(app.kind === undefined ? QUESTIONS : PIECE_QUESTIONS).map(one => `- [ ] ${one}`).join('\n')}\n\nMerge this to put it on the list. To say no, write why and close it.\n\n<details><summary>What the check looked at</summary>\n\n${written(rules)}\n\n</details>`,
     )
 
     return 'ready'
@@ -209,8 +220,14 @@ export async function list(git: Git, more: (app: App) => Promise<object>): Promi
     return all.flat().toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Whether it can place orders, from its code. */
-async function tradesOf({ repository, commit }: App): Promise<object> {
+/**
+ * Apps and the other kinds are apart. Programs that were made before there were others read only `apps`, and would show an indicator as an app that does not
+ * start.
+ */
+export const parted = (all: object[]): { apps: object[]; pieces: object[] } => ({ apps: all.filter(one => !('kind' in one)), pieces: all.filter(one => 'kind' in one) })
+
+/** What is in its code: whether it can place orders, and for what is no app each piece by its name and what its widgets ask for. */
+async function codeOf({ repository, commit, kind }: App): Promise<object> {
     const folder = await mkdtemp(join(tmpdir(), 'app-'))
     const git = gitIn(folder)
     try {
@@ -218,7 +235,9 @@ async function tradesOf({ repository, commit }: App): Promise<object> {
         await git('fetch', '--quiet', '--depth', '1', `https://github.com/${repository}.git`, commit)
         await git('checkout', '--quiet', '--detach', commit)
 
-        return { canTrade: canTrade(folder) }
+        const pieces = kind === undefined ? [] : piecesAt(folder)
+
+        return { canTrade: canTrade(folder), ...(kind !== undefined && { pieces: pieces.map(one => ({ kind: one.folder, name: one.name })), needs: needsOf(pieces) }) }
     } finally {
         await rm(folder, { recursive: true, force: true })
     }
@@ -256,7 +275,7 @@ if (import.meta.main) {
     }
     const git = gitIn(process.cwd())
     if (process.argv[2] === 'list') {
-        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify({ apps: await list(git, async app => ({ ...(await pageOf(app, api)), ...(await tradesOf(app).catch(() => ({}))) })) }, null, 4)}\n`)
+        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify(parted(await list(git, async app => ({ ...(await pageOf(app, api)), ...(await codeOf(app).catch(() => ({}))) }))), null, 4)}\n`)
     } else {
         const merged = await checkAll(api, git)
         if (GITHUB_OUTPUT !== undefined) {

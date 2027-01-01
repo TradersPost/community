@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
-import { type Api, check, checkAll, list, type Look, type Pull } from './check.ts'
-import { type App, canTrade, fileOf, fileRules, type Git, pageRules, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type Api, check, checkAll, list, type Look, parted, type Pull } from './check.ts'
+import { type App, canTrade, fileOf, fileRules, type Git, needsOf, pageRules, piecesAt, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'community-'))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -130,7 +130,7 @@ function gitHub(name: string) {
     const main = repository(name, { 'README.md': '' })
     const state = { labels: new Set<string>(), comments: [] as string[], file: '', path: fileOf(APP.repository), status: 'added', files: 1 }
     const api: Api = async (method, path, body: any) => {
-        const end = path.replace('/repos/TradersPost/community-apps', '')
+        const end = path.replace('/repos/TradersPost/community', '')
         if (path === '/repos/Ann/order-pad') return { full_name: 'Ann/order-pad', private: false, archived: false, size: 1, license: { spdx_id: 'MIT' } }
         if (end.startsWith('/collaborators/')) return { permission: end.includes('/jon/') ? 'admin' : 'read' }
         if (end.startsWith('/pulls/1/files')) return Array.from({ length: state.files }, () => ({ filename: state.path, status: state.status, sha: 'x' }))
@@ -233,4 +233,106 @@ test('an app that only looks is told from one that trades', () => {
     assert.equal(canTrade(folder), false)
     writeFileSync(join(folder, 'app.ts'), 'client.orders.create(account, order)')
     assert.equal(canTrade(folder), true)
+})
+
+const TREND = `import { defineIndicator } from '@traderspost/engine'
+import { ema } from '@traderspost/engine/indicators'
+
+// A moving average. The window of it is an input.
+export default defineIndicator({
+    name: 'Trend',
+    start: () => bar => ema(bar),
+})
+`
+const ABOVE = `import { defineStrategy } from '@traderspost/engine'
+import trend from '../indicators/trend.ts'
+
+export default defineStrategy({ name: 'Above the trend', start: desk => () => desk.orders.enter('long') || trend })
+`
+const CLOCK = `import type { Instrument } from '@traderspost/accounts'
+import { useState } from 'react'
+import { defineWidget } from '../widget.ts'
+
+export default defineWidget({ name: 'Clock', needs: ['symbol', 'prices'], Widget: ({ symbol }: { symbol: Instrument }) => <p>{symbol.symbol}{useState(1)}</p> })
+`
+const SET: Record<string, string> = {
+    'README.md': '# Above the trend',
+    'traderspost.json': JSON.stringify({ listing: { category: 'Strategies' } }),
+    'indicators/trend.ts': TREND,
+    'strategies/above.ts': ABOVE,
+    'widgets/clock.tsx': CLOCK,
+}
+const setRules = async (name: string, change: Record<string, string>, kind: App['kind'] = 'strategy') => {
+    const { folder, git, all } = repository(name, { ...SET, ...change })
+
+    return missing(await fileRules(folder, all[0] ?? '', git, kind))
+}
+
+test('indicators, strategies and widgets need no program, but have to be there', async () => {
+    assert.deepEqual(await setRules('set', {}), [])
+    assert.deepEqual(await rulesOf('not-an-app', SET), ['Its traderspost.json says how to start it', 'It can be tried with demo data', 'Made with the App Kit or an SDK of TradersPost'])
+    const { folder, git, all } = repository('no-widget', { 'README.md': 'x', 'traderspost.json': SET['traderspost.json'], 'indicators/trend.ts': TREND })
+    assert.deepEqual(missing(await fileRules(folder, all[0] ?? '', git, 'widget')), ['At least one widget'])
+})
+
+test('a piece cannot reach out of itself', async () => {
+    const REACH = 'It only calculates and shows: no network, nothing stored, and nothing of the page around it'
+    const IMPORT = 'It imports only the App Kit and its own files'
+    const bad: [string, string, string[]][] = [
+        ['indicators/trend.ts', `${TREND}fetch('/x')`, [REACH]],
+        ['indicators/trend.ts', `${TREND}const w = window`, [REACH]],
+        ['indicators/trend.ts', `${TREND}\n// \`\${fetch('x')}`, [REACH]],
+        ['indicators/trend.ts', `/*\n// */ localStorage.clear()\n${TREND}`, [REACH]],
+        ['indicators/trend.ts', `${TREND}const a = [].constructor`, [REACH]],
+        ['indicators/trend.ts', `${TREND}f\\u0065tch('x')`, [REACH]],
+        ['indicators/trend.ts', `import fs from 'node:fs'\n${TREND}`, [IMPORT]],
+        ['indicators/trend.ts', `import 'left-pad'\n${TREND}`, [IMPORT]],
+        ['indicators/trend.ts', `${TREND}const x = import('../secret.ts')`, [IMPORT]],
+        ['indicators/trend.ts', `${TREND}export * from /* x */ 'left-pad'`, [IMPORT]],
+        ['indicators/trend.ts', `import x from '../../mine.ts'\n${TREND}`, [IMPORT]],
+        ['indicators/trend.ts', `import { useState } from 'react'\n${TREND}`, [IMPORT]],
+        ['indicators/trend.ts', `import x from './gone.ts'\n${TREND}`, [IMPORT]],
+        ['widgets/clock.tsx', `${CLOCK}const a = <img alt="" src={x} />`, [REACH]],
+        ['widgets/clock.tsx', `${CLOCK}const a = { backgroundImage: 'url(//x.example)' }`, [REACH]],
+        ['widgets/clock.tsx', `import { Trader } from '@traderspost/orders'\n${CLOCK}`, [IMPORT, 'A widget places no orders']],
+        ['strategies/above.ts', ABOVE.replace('Above the trend', 'Win rate 90%'), ['No promise of profit in its code either']],
+        ['strategies/above.ts', ABOVE.replace('export default ', 'export const x = '), ['Each has a name of its own, and an `export default`']],
+    ]
+    for (const [at, [path, text, titles]] of bad.entries()) {
+        assert.deepEqual(await setRules(`reach-${at}`, { [path]: text }), titles, text)
+    }
+})
+
+test('what a widget asks for is read from its code', () => {
+    const { folder } = repository('needs', SET)
+    assert.deepEqual(needsOf(piecesAt(folder)), ['symbol', 'prices'])
+    assert.deepEqual(piecesAt(folder).map(({ path, name }) => `${path} ${name}`), ['indicators/trend.ts Trend', 'strategies/above.ts Above the trend', 'widgets/clock.tsx Clock'])
+})
+
+test('a person looks at what a strategy does, and an indicator goes through', async () => {
+    const { git, all } = repository('strategy-risks', SET, { ...SET, 'strategies/above.ts': ABOVE.replace('long', 'short') }, { ...SET, 'README.md': 'New' })
+    const [one = '', two = '', three = ''] = all
+    assert.deepEqual(await risks(one, two, git, 'strategy'), ['When it buys and sells changed: strategies/above.ts'])
+    assert.deepEqual(await risks(one, two, git, 'indicator'), ['When it buys and sells changed: strategies/above.ts'], 'whatever it calls itself')
+    assert.deepEqual(await risks(one, three, git, 'strategy'), [])
+    const only = { 'README.md': 'x', 'indicators/trend.ts': TREND }
+    const other = repository('indicator-risks', only, { ...only, 'indicators/trend.ts': TREND.replace('Trend', 'Trend 2') })
+    assert.deepEqual(await risks(other.all[0] ?? '', other.all[1] ?? '', other.git, 'indicator'), [])
+})
+
+test('a file without a kind is an app, and one of an unknown kind is refused', () => {
+    assert.equal(readApp(APP)?.kind, undefined)
+    assert.equal(readApp({ ...APP, kind: 'app' })?.kind, undefined)
+    assert.equal(readApp({ ...APP, kind: 'widget' })?.kind, 'widget')
+    assert.equal(readApp({ ...APP, kind: 'robot' }), undefined)
+})
+
+test('the list keeps apps and the other kinds apart, and another kind waits for a person', async () => {
+    const { send, merge } = gitHub('kinds')
+    await send({ kind: 'indicator' })
+    merge()
+    assert.equal(await send({ kind: 'indicator', commit: TWO }), 'merged')
+    assert.equal(await send({ kind: 'strategy', commit: THREE }), 'ready')
+    const { apps, pieces } = parted([APP, { ...APP, kind: 'widget' }])
+    assert.deepEqual([apps.length, pieces.length], [1, 1])
 })
