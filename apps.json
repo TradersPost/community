@@ -3,9 +3,9 @@
     "pieces": [
         {
             "name": "TradersPost widgets",
-            "says": "Your accounts, a chart and your results in 16 pieces, each where you want it",
+            "says": "Accounts, charts, backtests and order buttons in 30 pieces, each where you want it",
             "repository": "TradersPost/traderspost-app-kit",
-            "commit": "ddfc710dacbb4688a4b769327235d9eefecefaca",
+            "commit": "f431e761fcde04dd7a0b29e59748afb43613520d",
             "kind": "widget",
             "added": "2027-01-01",
             "updated": "2027-01-01",
@@ -15,13 +15,15 @@
                 "positions",
                 "chart",
                 "analytics",
-                "calendar",
-                "accounts"
+                "orders",
+                "backtest"
             ],
-            "about": "The parts of the App Kit as widgets, each to put where you want it.\n\nYour account: Balance, Position, Positions, Open orders and Past orders.\n\nAll your accounts: All accounts and Accounts.\n\nThe market: Chart and Quotes.\n\nHow you traded: P&L calendar, P&L curve, Results, Every number, Best hours, P&L by symbol and Closed trades.\n\nThey only look, and place no orders. Change one as you like: each is a few lines.",
+            "about": "The parts of the App Kit as widgets, each to put where you want it.\n\nYour account: Balance, Position, Positions, Open orders, Past orders and Fill alerts.\n\nAll your accounts: All accounts and Accounts.\n\nThe market: Chart, Charts and Quotes.\n\nHow you traded: P&L calendar, P&L curve, Results, Every number, Best hours, P&L by symbol and Closed trades.\n\nTry a strategy on past prices: Setup, Results, Performance, Months, Trades, All numbers, Luck and Better inputs. They show the same test, and its results are simulated.\n\nTrade: Order form, One-tap trading, Close and cancel and Option chain. The others place no orders.\n\nChange one as you like: each is a few lines.",
             "screenshots": [
                 "docs/widgets.png",
-                "docs/widgets-results.png"
+                "docs/widgets-results.png",
+                "docs/widgets-trading.png",
+                "docs/widgets-backtest.png"
             ],
             "stars": 0,
             "canTrade": true,
@@ -56,11 +58,35 @@
                 },
                 {
                     "kind": "widgets",
+                    "name": "Charts"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Close and cancel"
+                },
+                {
+                    "kind": "widgets",
                     "name": "Closed trades"
                 },
                 {
                     "kind": "widgets",
+                    "name": "Fill alerts"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "One-tap trading"
+                },
+                {
+                    "kind": "widgets",
                     "name": "Open orders"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Option chain"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Order form"
                 },
                 {
                     "kind": "widgets",
@@ -89,6 +115,38 @@
                 {
                     "kind": "widgets",
                     "name": "Results"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: better inputs"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: luck"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: months"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: all numbers"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: performance"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: results"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: setup"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Test: trades"
                 }
             ],
             "needs": [
@@ -98,7 +156,12 @@
                 "history",
                 "accounts",
                 "results",
-                "chart"
+                "chart",
+                "grid",
+                "test",
+                "signals",
+                "orders",
+                "sdk"
             ]
         }
     ]
