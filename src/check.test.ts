@@ -294,13 +294,21 @@ test('a piece cannot reach out of itself', async () => {
         ['indicators/trend.ts', `import x from './gone.ts'\n${TREND}`, [IMPORT]],
         ['widgets/clock.tsx', `${CLOCK}const a = <img alt="" src={x} />`, [REACH]],
         ['widgets/clock.tsx', `${CLOCK}const a = { backgroundImage: 'url(//x.example)' }`, [REACH]],
-        ['widgets/clock.tsx', `import { Trader } from '@traderspost/orders'\n${CLOCK}`, [IMPORT, 'A widget places no orders']],
+        ['widgets/clock.tsx', `import { Trader } from '@traderspost/orders'\n${CLOCK}`, ['A widget that can place orders says so']],
+        ['widgets/clock.tsx', `import x from '@traderspost/../left-pad'\n${CLOCK}`, [IMPORT]],
         ['strategies/above.ts', ABOVE.replace('Above the trend', 'Win rate 90%'), ['No promise of profit in its code either']],
         ['strategies/above.ts', ABOVE.replace('export default ', 'export const x = '), ['Each has a name of its own, and an `export default`']],
     ]
     for (const [at, [path, text, titles]] of bad.entries()) {
         assert.deepEqual(await setRules(`reach-${at}`, { [path]: text }), titles, text)
     }
+})
+
+test('a widget can trade when it says so, and a person looks at each change of it', async () => {
+    const order = CLOCK.replace("['symbol', 'prices']", "['sdk']").replace('{symbol.symbol}', '{client.orders.create({})}')
+    assert.deepEqual(await setRules('trades', { 'widgets/clock.tsx': order }), [])
+    const { git, all } = repository('trade-risks', { ...SET, 'widgets/clock.tsx': order }, { ...SET, 'widgets/clock.tsx': order.replace("'Clock'", "'Watch'") }, { ...SET, 'README.md': 'New' })
+    assert.deepEqual(await risks(all[0] ?? '', all[1] ?? '', git, 'widget'), ['The part that places orders changed: widgets/clock.tsx'])
 })
 
 test('what a widget asks for is read from its code', () => {

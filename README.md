@@ -90,11 +90,11 @@ Call a set that has strategies a `strategy`. People can change what they get, an
 They need no program to start and no demo. In place of that, each file
 
 - has a `name` of its own, an `export default`, and one piece in it
-- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, `@traderspost/react` with its `/analytics` and `/chart`, `@traderspost/accounts` and the types in `../widget.ts`
+- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, every package of the [App Kit](https://github.com/TradersPost/traderspost-app-kit), `@traderspost/sdk` and the types in `../widget.ts`
 - only calculates and shows: no network, nothing stored, no links or pictures from elsewhere, and nothing of the page around it. So words such as `fetch`, `window` and `document` are not in its code. A comment on a line of its own may have them
-- is less than 100 kB, and there are at most 20
+- is less than 100 kB, and there are at most 40
 
-A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing else. It places no orders.
+A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing else. With `orders` or `sdk` it can place orders. The list says so to people, and a person looks at each change of it.
 
 | It asks for | And gets                                                        |
 | ----------- | --------------------------------------------------------------- |
@@ -105,6 +105,11 @@ A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing 
 | `accounts`  | All accounts at once                                            |
 | `results`   | How the account traded in the last 90 days                      |
 | `chart`     | A live chart of the symbol, with the trades on it               |
+| `grid`      | Several charts beside each other                                |
+| `test`      | A strategy on past prices, the same one for all widgets of a test |
+| `signals`   | Word of each order that fills                                   |
+| `orders`    | The order form, one-tap trading, and closing and canceling      |
+| `sdk`       | The client of the SDK, for every call there is                  |
 
 The [widgets of the App Kit](https://github.com/TradersPost/traderspost-app-kit/tree/main/widgets) show how.
 
