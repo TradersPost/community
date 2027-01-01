@@ -242,7 +242,7 @@ const REACHES = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|impo
 /** What draws something from elsewhere, or something that is not of React. */
 const DRAWS = /https?:|wss?:|['"`]\/\/|\burl\(|data:|javascript:|\b(?:src|srcSet|href|srcDoc|action|formAction|poster|dangerouslySetInnerHTML|innerHTML|outerHTML|ref)\b\s*[=:]|<(?:script|style|iframe|img|image|link|form|object|embed|video|audio|svg:\w+|base|meta)\b/i
 const ENGINE = ['@traderspost/engine', '@traderspost/engine/indicators']
-const PARTS = ['react', '@traderspost/react', '@traderspost/accounts', '@traderspost/accounts/text', ...ENGINE]
+const PARTS = ['react', '@traderspost/react', '@traderspost/react/analytics', '@traderspost/react/chart', '@traderspost/accounts', '@traderspost/accounts/text', ...ENGINE]
 /** The types of a widget, which each library has. */
 export const WIDGET_TYPES = 'widget.ts'
 
@@ -277,7 +277,7 @@ export function pieceRules(pieces: Piece[], kind: Kind): Rule[] {
 }
 
 /** What the widgets of a set ask for, from `needs` in their code. They get nothing else. */
-export const NEEDS = ['symbol', 'prices', 'account'] as const
+export const NEEDS = ['symbol', 'prices', 'account', 'history', 'accounts', 'results', 'chart'] as const
 export type Need = (typeof NEEDS)[number]
 export const needsOf = (pieces: Pick<Piece, 'folder' | 'text'>[]): Need[] => {
     const all = pieces.flatMap(({ folder, text }) => (folder === 'widgets' ? (/\bneeds:\s*\[([^\]]*)\]/.exec(text)?.[1]?.match(/\w+/g) ?? []) : []))
