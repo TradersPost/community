@@ -90,11 +90,23 @@ Call a set that has strategies a `strategy`. People can change what they get, an
 They need no program to start and no demo. In place of that, each file
 
 - has a `name` of its own, an `export default`, and one piece in it
-- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, `@traderspost/react`, `@traderspost/accounts` and the types in `../widget.ts`
+- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, `@traderspost/react` with its `/analytics` and `/chart`, `@traderspost/accounts` and the types in `../widget.ts`
 - only calculates and shows: no network, nothing stored, no links or pictures from elsewhere, and nothing of the page around it. So words such as `fetch`, `window` and `document` are not in its code. A comment on a line of its own may have them
 - is less than 100 kB, and there are at most 20
 
-A widget says what it needs, and gets nothing else: `needs: ['symbol', 'prices', 'account']`. It places no orders.
+A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing else. It places no orders.
+
+| It asks for | And gets                                                        |
+| ----------- | --------------------------------------------------------------- |
+| `symbol`    | The symbol in front, and a way to show another one              |
+| `prices`    | Live prices of it and of a list of its own                      |
+| `account`   | Positions, open orders, profit and balance of the chosen account |
+| `history`   | The same, with the orders that are over                         |
+| `accounts`  | All accounts at once                                            |
+| `results`   | How the account traded in the last 90 days                      |
+| `chart`     | A live chart of the symbol, with the trades on it               |
+
+The [widgets of the App Kit](https://github.com/TradersPost/traderspost-app-kit/tree/main/widgets) show how.
 
 A strategy follows its own rules on prices. One that follows the trades of somebody else does not get on the list. And none of them names a win rate or a return: a test on past prices is simulated.
 
