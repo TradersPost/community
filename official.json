@@ -5,7 +5,7 @@
             "name": "Chart",
             "says": "Trade from a live chart",
             "repository": "TradersPost/traderspost-chart-app",
-            "commit": "b2797356add6151b213a3f4395b414f39993a764"
+            "commit": "236fed77a240270cd0c26af575dcaa0a6f34660a"
         },
         {
             "id": "portfolio",
@@ -26,14 +26,14 @@
             "name": "Backtest",
             "says": "Try a trading idea",
             "repository": "TradersPost/traderspost-backtest-app",
-            "commit": "1c5f201f219923a63a6e646b049f49c31b449ef3"
+            "commit": "d3c43ff18e5c7c8697b6b5bb6797475103419a34"
         },
         {
             "id": "scalping",
             "name": "Scalping",
             "says": "Trade at one tap",
             "repository": "TradersPost/traderspost-scalping-app",
-            "commit": "2a658fb0b21f410dfcb31c31dbc2b8010d0bcfbc"
+            "commit": "0a7d63b053a27ca614f8c2eba5f76b44a4eb1f15"
         },
         {
             "id": "copier",
