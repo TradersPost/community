@@ -34,7 +34,7 @@ Say in its `traderspost.json` what people see before they get it:
 - **category**, which each app needs: Charts, Trading, Portfolio, Analysis, Strategies, Options, Alerts or Other
 - **tags**: up to 5, in small letters. People search by them
 - **about**: up to 2000 letters. An empty line (`\\n\\n`) begins a new paragraph
-- **screenshots**: up to 5, as PNG, JPG or WebP of less than 3 MB. The first one is the large one. Show invented accounts, never your own
+- **screenshots**: up to 5, as PNG, JPG or WebP of less than 3 MB. The first one is the large one. Show demo data, never your own
 - **icon**: a square picture, as PNG, JPG, WebP or SVG
 
 Who made it comes from GitHub: your name, your picture and what you say about yourself there.
@@ -48,7 +48,7 @@ A check answers in the pull request, usually within half an hour, and says what 
 - It is public on GitHub, and it is yours
 - An open licence, and a README
 - It is made with the App Kit or an SDK of TradersPost
-- Its `traderspost.json` says how to start it, and has a `demo` that works with invented accounts
+- Its `traderspost.json` says how to start it, and has a `demo` that works with demo data
 - No keys or passwords, no links to other files, and less than 30 MB
 - Packages from npm or from the releases of TradersPost
 - A name and one sentence that do not promise profit, and do not look as if TradersPost made it
@@ -80,7 +80,7 @@ Open a pull request that deletes its file. Is something wrong with an app of som
 
 ## Good to know
 
-The maker of an app is responsible for it, not TradersPost. Being on this list is no advice and no recommendation. Trading can lose money. Try an app with invented accounts first.
+The maker of an app is responsible for it, not TradersPost. Being on this list is no advice and no recommendation. Trading can lose money. Try an app with demo data first.
 
 ## For those who review
 
