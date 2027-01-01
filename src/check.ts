@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { promisify } from 'node:util'
-import { type App, fileOf, fileRules, type Git, isSame, ownerOf, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type App, canTrade, fileOf, fileRules, type Git, isSame, ownerOf, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const run = promisify(execFile)
 export const PLACE = 'TradersPost/community-apps'
@@ -209,6 +209,21 @@ export async function list(git: Git, more: (app: App) => Promise<object>): Promi
     return all.flat().toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
+/** Whether it can place orders, from its code. */
+async function tradesOf({ repository, commit }: App): Promise<object> {
+    const folder = await mkdtemp(join(tmpdir(), 'app-'))
+    const git = gitIn(folder)
+    try {
+        await git('init', '--quiet')
+        await git('fetch', '--quiet', '--depth', '1', `https://github.com/${repository}.git`, commit)
+        await git('checkout', '--quiet', '--detach', commit)
+
+        return { canTrade: canTrade(folder) }
+    } finally {
+        await rm(folder, { recursive: true, force: true })
+    }
+}
+
 /** What its page shows: what its traderspost.json says, the path of its icon, and its stars at GitHub. */
 async function pageOf({ repository, commit }: App, api: Api): Promise<object> {
     const at = (path: string) => `https://raw.githubusercontent.com/${repository}/${commit}/${path}`
@@ -241,7 +256,7 @@ if (import.meta.main) {
     }
     const git = gitIn(process.cwd())
     if (process.argv[2] === 'list') {
-        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify({ apps: await list(git, app => pageOf(app, api)) }, null, 4)}\n`)
+        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify({ apps: await list(git, async app => ({ ...(await pageOf(app, api)), ...(await tradesOf(app).catch(() => ({}))) })) }, null, 4)}\n`)
     } else {
         const merged = await checkAll(api, git)
         if (GITHUB_OUTPUT !== undefined) {
