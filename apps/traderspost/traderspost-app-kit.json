@@ -1,7 +1,7 @@
 {
-    "kind": "widget",
-    "name": "TradersPost widgets",
+    "kind": "component",
+    "name": "TradersPost components",
     "says": "Accounts, charts, backtests and order buttons in 30 pieces, each where you want it",
     "repository": "TradersPost/traderspost-app-kit",
-    "commit": "72cc7056a4876b2a3bc0c03e4c8138990ac84597"
+    "commit": "48791dd4cca9fa4724a596f3e74cce81de54244a"
 }
