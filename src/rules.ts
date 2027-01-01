@@ -242,7 +242,9 @@ const REACHES = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|impo
 /** What draws something from elsewhere, or something that is not of React. */
 const DRAWS = /https?:|wss?:|['"`]\/\/|\burl\(|data:|javascript:|\b(?:src|srcSet|href|srcDoc|action|formAction|poster|dangerouslySetInnerHTML|innerHTML|outerHTML|ref)\b\s*[=:]|<(?:script|style|iframe|img|image|link|form|object|embed|video|audio|svg:\w+|base|meta)\b/i
 const ENGINE = ['@traderspost/engine', '@traderspost/engine/indicators']
-const PARTS = ['react', '@traderspost/react', '@traderspost/react/analytics', '@traderspost/react/chart', '@traderspost/accounts', '@traderspost/accounts/text', ...ENGINE]
+/** What a widget can use: React, and every package of the App Kit. */
+const PARTS = ['react', '@traderspost/react', '@traderspost/accounts', '@traderspost/orders', '@traderspost/chart', '@traderspost/analytics', '@traderspost/runner', '@traderspost/sdk', ...ENGINE]
+const isPart = (from: string) => PARTS.includes(from) || PARTS.some(one => one.startsWith('@') && from.startsWith(`${one}/`) && !from.includes('..'))
 /** The types of a widget, which each library has. */
 export const WIDGET_TYPES = 'widget.ts'
 
@@ -253,17 +255,16 @@ export function pieceRules(pieces: Piece[], kind: Kind): Rule[] {
     const rule = (title: string, bad: string[], says = ''): Rule => ({ title, isMet: bad.length === 0, says: bad.length === 0 ? undefined : `${says}Look at ${some(bad)}.` })
     const isFine = ({ folder, text }: Piece) => {
         const { from, isPlain } = importsIn(text)
-        const given = folder === 'widgets' ? PARTS : ENGINE
 
-        return isPlain && from.every(one => (one.startsWith('.') ? [...paths, WIDGET_TYPES].includes(join(folder, one).replaceAll('\\', '/')) : given.includes(one)))
+        return isPlain && from.every(one => (one.startsWith('.') ? [...paths, WIDGET_TYPES].includes(join(folder, one).replaceAll('\\', '/')) : folder === 'widgets' ? isPart(one) : ENGINE.includes(one)))
     }
 
     return [
         { title: `At least one ${kind}`, isMet: pieces.some(({ folder }) => FOLDERS[folder] === kind), says: `Put it in the folder ${Object.entries(FOLDERS).find(([, one]) => one === kind)?.[0]}, in a file of its own.` },
-        { title: 'At most 20 files, each of less than 100 kB', isMet: pieces.length <= 20 && pieces.every(({ text }) => text.length < 100_000) },
+        { title: 'At most 40 files, each of less than 100 kB', isMet: pieces.length <= 40 && pieces.every(({ text }) => text.length < 100_000) },
         rule('Each has a name of its own, and an `export default`', wrong(({ text }) => nameIn(text) === undefined || !/^export default\b/m.test(text))),
         rule('No promise of profit in its code either', wrong(({ name, text }) => PROMISES.test(name) || /guarantee|risk[- ]free|no[- ]risk|never lose|easy money|win[- ]?rate\s*(?:of|:)?\s*\d/i.test(text))),
-        rule('It imports only the App Kit and its own files', wrong(piece => !isFine(piece)), `An indicator and a strategy have ${ENGINE.join(' and ')}, and a widget also ${PARTS.filter(one => !ENGINE.includes(one)).join(', ')}. `),
+        rule('It imports only the App Kit and its own files', wrong(piece => !isFine(piece)), `An indicator and a strategy have ${ENGINE.join(' and ')}, and a widget also react and the packages of the App Kit. `),
         rule(
             'It only calculates and shows: no network, nothing stored, and nothing of the page around it',
             pieces.flatMap(({ path, folder, text }) => {
@@ -272,18 +273,22 @@ export function pieceRules(pieces: Piece[], kind: Kind): Rule[] {
                 return found === null ? [] : [`${path} (${found[0]})`]
             }),
         ),
-        rule('A widget places no orders', wrong(({ folder, text }) => folder === 'widgets' && TRADES.test(text))),
+        // People see it on the list before they get it.
+        rule('A widget that can place orders says so', wrong(({ folder, text }) => folder === 'widgets' && TRADES.test(text) && !canOrder(needsOf([{ folder, text }]))), "It has 'orders' or 'sdk' in its `needs`. "),
     ]
 }
 
 /** What the widgets of a set ask for, from `needs` in their code. They get nothing else. */
-export const NEEDS = ['symbol', 'prices', 'account', 'history', 'accounts', 'results', 'chart'] as const
+export const NEEDS = ['symbol', 'prices', 'account', 'history', 'accounts', 'results', 'chart', 'grid', 'test', 'signals', 'orders', 'sdk'] as const
 export type Need = (typeof NEEDS)[number]
 export const needsOf = (pieces: Pick<Piece, 'folder' | 'text'>[]): Need[] => {
     const all = pieces.flatMap(({ folder, text }) => (folder === 'widgets' ? (/\bneeds:\s*\[([^\]]*)\]/.exec(text)?.[1]?.match(/\w+/g) ?? []) : []))
 
     return NEEDS.filter(need => all.includes(need))
 }
+
+/** Whether it gets something that can place an order. */
+export const canOrder = (needs: readonly Need[] = []): boolean => needs.includes('orders') || needs.includes('sdk')
 
 const isWords = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(one => typeof one === 'string')
 
@@ -386,6 +391,14 @@ export async function risks(before: string, now: string, git: Git, kind: Kind = 
         }
         if (!/(?:^|\/)(?:mocks?|tests?|e2e)\/|\.(?:test|spec)\./.test(path) && (ORDERS.test(text) || ORDERS.test(await show(before, path)))) {
             ordering.push(path)
+        }
+    }
+    // With the client in its hands a widget can hide an order in many ways, also in a file it shares with the others.
+    if (kind !== 'app') {
+        const widgets = (await lines('ls-tree', '--name-only', now, 'widgets/')).filter(path => path.endsWith('.tsx'))
+        const texts = await Promise.all(widgets.map(path => show(now, path)))
+        if (texts.some(text => canOrder(needsOf([{ folder: 'widgets', text }])))) {
+            ordering.push(...changed.filter(path => path.startsWith('widgets/')))
         }
     }
     add('It has files that a person cannot read', unreadable)
