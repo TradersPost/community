@@ -62,4 +62,6 @@ The maker of an app is responsible for it, not TradersPost. Being on this list i
 - Merging puts it on the list. To say no, write why and close it
 - To take an app off at once, delete its file on `main`
 
+The apps of TradersPost itself are in `official.json`, in the order of the menu, each at one commit. Only people of TradersPost change it.
+
 The list is `apps.json` on the branch `list`, made from the files here. Do not change it by hand. The check is in `src`. It reads apps and never runs them. Try a change of it with `node --test`.
