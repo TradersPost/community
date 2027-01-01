@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
-import { type Api, check, list, type Look, type Pull } from './check.ts'
-import { type App, fileOf, fileRules, type Git, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type Api, check, checkAll, list, type Look, type Pull } from './check.ts'
+import { type App, fileOf, fileRules, type Git, pageRules, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'community-'))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -20,7 +20,7 @@ const GOOD: Record<string, string> = {
     'README.md': '# Order pad',
     'package.json': JSON.stringify({ name: 'order-pad', scripts: { start: 'vite' }, dependencies: { '@traderspost/sdk': '1' } }),
     'package-lock.json': lock({ ws: npm('ws', '8') }),
-    'traderspost.json': JSON.stringify({ client: { start: ['npm', 'start'], demo: ['npm', 'run', 'demo'] } }),
+    'traderspost.json': JSON.stringify({ client: { start: ['npm', 'start'], demo: ['npm', 'run', 'demo'] }, listing: { category: 'Trading' } }),
     'src/page.ts': "export const title = 'Order pad'\nfetch('https://api.example.com')",
     'src/send.ts': 'export const buy = (api: any) => api.orders.create({})',
 }
@@ -58,7 +58,7 @@ test('an app with all it needs has nothing missing', async () => {
 
 test('what is missing in the files is found', async () => {
     assert.deepEqual(await rulesOf('key', { ...GOOD, 'src/a.ts': `ghp_${'x'.repeat(36)}` }), ['No keys or passwords in it'])
-    assert.deepEqual(await rulesOf('mock', { ...GOOD, 'traderspost.json': JSON.stringify({ client: { start: ['x'] } }) }), ['It can be tried with invented accounts'])
+    assert.deepEqual(await rulesOf('mock', { ...GOOD, 'traderspost.json': JSON.stringify({ client: { start: ['x'] }, listing: { category: 'Trading' } }) }), ['It can be tried with invented accounts'])
     assert.deepEqual(await rulesOf('other', { ...GOOD, 'package.json': '{"name":"traderspost-thing"}' }), ['Made with the App Kit or an SDK of TradersPost'])
     assert.deepEqual(await rulesOf('strange', { ...GOOD, 'package-lock.json': lock({ ws: 'https://registry.npmjs.org.evil.example/ws.tgz' }) }), ['Its packages come from the usual places'])
 })
@@ -76,6 +76,22 @@ test('words that promise profit or look like ours are refused', () => {
     }
     assert.equal(bad({ name: 'TradersPost Pro' }), 1)
     assert.equal(bad({ name: 'TradersPost Chart', repository: 'TradersPost/chart' }), 0)
+})
+
+test('the page of an app has a category, and nothing that it must not say', () => {
+    const wrong = (listing: object) => missing(pageRules(readPage(JSON.stringify({ listing: { category: 'Charts', ...listing } })), path => (path === 'a.png' ? 1 : path === 'big.png' ? 9_000_000 : undefined))).length
+    assert.equal(wrong({ tags: ['futures', 'one-tap'], about: 'For those who like keys.\n\nEach has one job.', screenshots: ['a.png'] }), 0)
+    for (const listing of [{ category: 'Best' }, { category: undefined }, { tags: ['Two words'] }, { tags: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'] }, { about: 'See www.x.example' }, { about: 'You cannot lose' }, { screenshots: ['../a.png'] }, { screenshots: ['gone.png'] }, { screenshots: ['big.png'] }, { screenshots: ['a.svg'] }]) {
+        assert.equal(wrong(listing), 1, JSON.stringify(listing))
+    }
+    assert.deepEqual(readPage('no'), { category: '', tags: [], about: '', screenshots: [] })
+})
+
+test('a new picture under the same name is seen', async () => {
+    const page = { 'traderspost.json': JSON.stringify({ icon: './icon.png', listing: { category: 'Trading', screenshots: ['one.png'] } }) }
+    const { git, commit, all } = repository('pictures', { ...GOOD, ...page, 'icon.png': '1', 'one.png': '1' })
+    const now = commit({ 'icon.png': '2', 'one.png': '2' })
+    assert.deepEqual(await risks(all[0] ?? '', now, git), ['The pictures of its page changed: icon.png, one.png'])
 })
 
 test('only the one who owns it can send it in', () => {
@@ -104,7 +120,7 @@ test('an update is compared with the version a person looked at', async () => {
     assert.deepEqual(await found({ 'src/send.ts': undefined }), ['The part that places orders changed'])
     assert.deepEqual(await found({ 'package-lock.json': lock({ ws: npm('ws', '9') }) }), ['It uses other packages'])
     assert.deepEqual(await found({ 'package.json': (GOOD['package.json'] ?? '').replace('vite', 'sh x') }), ['The commands in package.json changed'])
-    assert.deepEqual(await found({ 'traderspost.json': '{}' }), ['The way it starts changed'])
+    assert.deepEqual(await found({ 'traderspost.json': '{}' }), ['The way it starts or its page changed'])
     assert.deepEqual(await found({ 'src/x.bin': '\0x' }), ['It has files that a person cannot read'])
     assert.deepEqual(await found({ 'src/x.js': 'x'.repeat(4_000) }), ['It has files that a person cannot read'])
 })
@@ -139,7 +155,7 @@ function gitHub(name: string) {
     }
     /** A person presses the button. */
     const merge = () => main.commit({ [state.path]: state.file }, 'Add an app (#1)')
-    const listed = async () => (await list(main.git, async () => undefined)).map((one: any) => `${one.commit[0]} ${one.isReviewed}`)
+    const listed = async () => (await list(main.git, async () => ({}))).map((one: any) => `${one.commit[0]} ${one.isReviewed}`)
 
     return { state, send, merge, listed, seen }
 }
@@ -186,4 +202,25 @@ test('what is not right is refused, and its words do nothing at GitHub', async (
     state.path = fileOf(APP.repository)
     state.status = 'removed'
     assert.equal(await send({}), 'ready')
+})
+
+test('each pull request is answered once, and one that fails does not stop the others', async () => {
+    const statuses: Record<string, { context: string }[]> = { a: [], b: [], c: [] }
+    let asked = 0
+    const api: Api = async (method, path, body: any) => {
+        const [, sha = ''] = /(?:commits|statuses)\/(\w)/.exec(path) ?? []
+        if (path.includes('/pulls?')) return ['a', 'b', 'c'].map((one, at) => ({ number: at + 1, draft: false, user: { login: 'jon' }, head: { sha: one, repo: null } }))
+        if (method === 'GET' && sha !== '') return { statuses: statuses[sha] }
+        if (method === 'POST') return statuses[sha]?.push(body)
+        if (path.endsWith('/permission')) return { permission: 'admin' }
+        asked++
+        if (path.includes('/pulls/2/')) throw new Error('502')
+
+        return [{ filename: 'README.md' }]
+    }
+    const git: Git = async () => ''
+    await checkAll(api, git)
+    await checkAll(api, git)
+    assert.equal(asked, 4, 'the second one is tried again')
+    assert.deepEqual(Object.values(statuses).map(({ length }) => length), [1, 0, 1])
 })

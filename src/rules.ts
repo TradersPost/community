@@ -9,6 +9,38 @@ export interface App {
     says: string
 }
 
+export const CATEGORIES = ['Charts', 'Trading', 'Portfolio', 'Analysis', 'Strategies', 'Options', 'Alerts', 'Other']
+
+/** What people see of an app before they get it: `listing` in its traderspost.json. */
+export interface Page {
+    category: string
+    tags: string[]
+    about: string
+    /** Paths in the app. */
+    screenshots: string[]
+}
+
+const PICTURE = /^(?!\/)(?!.*\.\.)[\w./ -]{1,200}\.(?:png|jpe?g|webp)$/i
+const textsIn = (value: unknown): string[] => (Array.isArray(value) ? value.filter(one => typeof one === 'string') : [])
+
+/** What is not right is there as it was written, so that `pageRules` can say it. */
+export function readPage(text: string): Page {
+    const { category, tags, about, screenshots } = (parsed(text)?.listing ?? {}) as Record<string, unknown>
+
+    return { category: typeof category === 'string' ? category : '', tags: textsIn(tags), about: typeof about === 'string' ? about : '', screenshots: textsIn(screenshots) }
+}
+
+/** `sizeOf` gives the bytes of a file of the app, or nothing when it is not there. */
+export function pageRules({ category, tags, about, screenshots }: Page, sizeOf: (path: string) => number | undefined): Rule[] {
+    return [
+        { id: 'category', title: 'A category', isMet: CATEGORIES.includes(category), says: `Write one of these as "category" in "listing" of its traderspost.json: ${CATEGORIES.join(', ')}.` },
+        { title: 'At most 5 tags of 2 to 20 small letters', isMet: tags.length <= 5 && tags.every(tag => /^[a-z0-9][a-z0-9-]{1,19}$/.test(tag)) },
+        { title: 'A text about it of at most 2000 letters, without a link', isMet: about.length <= 2_000 && !/[<>`]|https?:|www\./i.test(about) },
+        { title: 'No promise of profit on its page', isMet: !PROMISES.test(`${about}\n${tags.join(' ')}`) },
+        { title: 'At most 5 screenshots, as PNG, JPG or WebP of less than 3 MB', isMet: screenshots.length <= 5 && screenshots.every(path => PICTURE.test(path) && (sizeOf(path) ?? Infinity) < 3_000_000) },
+    ]
+}
+
 /** One thing an app needs. `says` is what to do when it is not there. */
 export interface Rule {
     id?: string
@@ -124,9 +156,10 @@ export async function fileRules(folder: string, commit: string, git: Git): Promi
 
     return [
         ...first,
+        ...pageRules(readPage(await read('traderspost.json')), path => files.find(one => one.path === path)?.size),
         { title: 'No keys or passwords in it', isMet: keys.length === 0, says: keys.length === 0 ? undefined : `Look at ${some(keys)}.` },
         { title: 'Its traderspost.json says how to start it', isMet: parts.some(({ start }) => isWords(start)) },
-        { title: 'It can be tried with invented accounts', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the demo apps of TradersPost have, and a demo command in its traderspost.json.' },
+        { title: 'It can be tried with invented accounts', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the apps of TradersPost have, and a demo command in its traderspost.json.' },
         { title: 'Made with the App Kit or an SDK of TradersPost', isMet: manifests.some(text => /traderspost/i.test(text.replace(/"(?:name|description)"\s*:\s*"[^"]*"/g, ''))) },
         { title: 'Its packages come from the usual places', isMet: strange.length === 0, says: strange.length === 0 ? undefined : `Look at ${some(strange)}.` },
     ]
@@ -198,7 +231,12 @@ export async function risks(before: string, now: string, git: Git): Promise<stri
     }
     add('It talks to new addresses', await more(String.raw`(https?|wss?)://[A-Za-z0-9._-]+`, '-o'))
     add('It has code that can hide what it does', (await more(HIDES)).map(line => line.trim().slice(0, 60)))
-    add('The way it starts changed', changed.filter(path => is(path)(STARTS)))
+    // A picture can say what the texts must not.
+    const { icon, client } = (parsed(await show(now, 'traderspost.json')) ?? {}) as { icon?: unknown; client?: { folder?: unknown } }
+    const expo = parsed(await show(now, join(String(client?.folder ?? '.'), 'app.json')))?.expo?.icon
+    const shown = [...readPage(await show(now, 'traderspost.json')).screenshots, icon, expo === undefined ? undefined : join(String(client?.folder ?? '.'), String(expo))].flatMap(path => (typeof path === 'string' ? [join(path)] : []))
+    add('The pictures of its page changed', changed.filter(path => shown.includes(path)))
+    add('The way it starts or its page changed', changed.filter(path => is(path)(STARTS)))
 
     const isManifest = (path: string) => is(path)(MANIFESTS)
     const packages = changed.filter(path => is(path)(LOCKS) || (isManifest(path) && !path.endsWith('package.json')))
@@ -236,7 +274,7 @@ export async function risks(before: string, now: string, git: Git): Promise<stri
     return found
 }
 
-function parsed(text: string): { scripts?: object; packages?: object } | undefined {
+function parsed(text: string): { scripts?: object; packages?: object; listing?: unknown; expo?: { icon?: unknown } } | undefined {
     try {
         return JSON.parse(text)
     } catch {

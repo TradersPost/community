@@ -1,10 +1,10 @@
 // Looks at what is sent in, and makes the list. GitHub runs it from `main`, never from a pull request, and it runs nothing of an app.
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { promisify } from 'node:util'
-import { type App, fileOf, fileRules, type Git, isSame, ownerOf, readApp, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type App, fileOf, fileRules, type Git, isSame, ownerOf, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const run = promisify(execFile)
 export const PLACE = 'TradersPost/community-apps'
@@ -51,7 +51,7 @@ export const look: Look = async ({ repository, commit }, before) => {
 }
 
 /** An app as `main` has it, and the commit that a person looked at last. */
-export async function known(git: Git, path: string): Promise<{ app: App; reviewed: string; added: string } | undefined> {
+export async function known(git: Git, path: string): Promise<{ app: App; reviewed: string; added: string; updated: string } | undefined> {
     const at = async (commit: string) => readApp(JSON.parse(await git('show', `${commit}:${path}`).catch(() => 'null')))
     const app = await at('HEAD')
     if (app === undefined) {
@@ -61,7 +61,7 @@ export async function known(git: Git, path: string): Promise<{ app: App; reviewe
     const first = log.find(text => !text.includes(BY_ITSELF))
     const reviewed = first === undefined ? undefined : await at(first.slice(0, 40))
 
-    return { app, reviewed: reviewed?.commit ?? '', added: log[0]?.slice(41, 51) ?? '' }
+    return { app, reviewed: reviewed?.commit ?? '', added: log.at(-1)?.slice(41, 51) ?? '', updated: log[0]?.slice(41, 51) ?? '' }
 }
 
 /** Names of files come from others, and GitHub would read more into them. */
@@ -75,6 +75,37 @@ const QUESTIONS = [
     'It sends nothing to other places that the person does not expect',
     'It does not look like an app of TradersPost or of a broker',
 ]
+
+/** On the commit that was checked, so that it is not checked again. Only this repository can write it. */
+const CONTEXT = 'check of the app'
+const ANSWERS = { skipped: 'Not about an app', lacking: 'Something is missing', ready: 'Waits for a person', merged: 'On the list' } as const
+
+/** Looks at all pull requests that have no answer yet. Gives how many apps it put on the list by itself. */
+export async function checkAll(api: Api, git: Git, lookAt: Look = look): Promise<number> {
+    const pulls: Pull[] = await api('GET', `/repos/${PLACE}/pulls?state=open&per_page=100`)
+    let merged = 0
+    const failed: unknown[] = []
+    for (const pull of pulls) {
+        try {
+            const { statuses } = await api('GET', `/repos/${PLACE}/commits/${pull.head.sha}/status`)
+            if (statuses.some(({ context }: { context: string }) => context === CONTEXT)) {
+                continue
+            }
+            const did = await check(pull, api, git, lookAt)
+            await api('POST', `/repos/${PLACE}/statuses/${pull.head.sha}`, { context: CONTEXT, state: did === 'lacking' ? 'failure' : 'success', description: ANSWERS[did] })
+            console.log(`${pull.number}: ${did}`)
+            merged += did === 'merged' ? 1 : 0
+        } catch (error) {
+            // One that cannot be checked does not hold up the others, and comes again the next time.
+            failed.push(error)
+        }
+    }
+    if (failed.length > 0) {
+        console.error(...failed)
+    }
+
+    return merged
+}
 
 /** Gives what it did. */
 export async function check(pull: Pull, api: Api, git: Git, lookAt: Look = look): Promise<'skipped' | 'lacking' | 'ready' | 'merged'> {
@@ -165,37 +196,41 @@ function json(text: string): unknown {
 }
 
 /** The whole list, from the files on `main`. `isReviewed` is missing when only the check looked at this version. */
-export async function list(git: Git, iconOf: (app: App) => Promise<string | undefined>): Promise<object[]> {
+export async function list(git: Git, more: (app: App) => Promise<object>): Promise<object[]> {
     const paths = (await git('ls-files', '-z', 'apps/*.json')).split('\0').filter(Boolean)
     const all = await Promise.all(
         paths.map(async path => {
             const one = await known(git, path)
 
-            return one === undefined ? [] : [{ ...one.app, added: one.added, isReviewed: one.reviewed === one.app.commit, icon: await iconOf(one.app).catch(() => undefined) }]
+            return one === undefined ? [] : [{ ...one.app, added: one.added, updated: one.updated, isReviewed: one.reviewed === one.app.commit, ...(await more(one.app).catch(() => ({}))) }]
         }),
     )
 
     return all.flat().toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-/** The path of its picture, as its traderspost.json or its Expo app says. */
-async function iconAt({ repository, commit }: App): Promise<string | undefined> {
+/** What its page shows: what its traderspost.json says, the path of its icon, and its stars at GitHub. */
+async function pageOf({ repository, commit }: App, api: Api): Promise<object> {
     const at = (path: string) => `https://raw.githubusercontent.com/${repository}/${commit}/${path}`
-    const read = async (path: string) => fetch(at(path)).then(async answer => (answer.ok ? json(await answer.text()) : undefined)) as Promise<any>
-    const main = await read('traderspost.json')
+    const text = async (path: string) => fetch(at(path)).then(answer => (answer.ok ? answer.text() : ''))
+    const read = async (path: string) => json(await text(path)) as any
+    const own = await text('traderspost.json')
+    const main = json(own) as any
+    const stars = await api('GET', `/repos/${repository}`).then(({ stargazers_count }) => stargazers_count, () => undefined)
+    const page = { ...readPage(own), stars }
     const folder = String(main?.client?.folder ?? '.')
     for (const [from, name] of [['.', main?.icon], [folder, (await read(normalize(join(folder, 'app.json'))))?.expo?.icon]]) {
         const path = typeof name === 'string' ? normalize(join(from, name)) : ''
         if (['.png', '.jpg', '.jpeg', '.webp', '.svg'].includes(extname(path).toLowerCase()) && /^[\w./ -]+$/.test(path) && !path.startsWith('..') && (await fetch(at(path), { method: 'HEAD' })).ok) {
-            return path
+            return { ...page, icon: path }
         }
     }
 
-    return undefined
+    return page
 }
 
 if (import.meta.main) {
-    const { GITHUB_TOKEN, GITHUB_API_URL = 'https://api.github.com', GITHUB_EVENT_PATH = '', GITHUB_OUTPUT } = process.env
+    const { GITHUB_TOKEN, GITHUB_API_URL = 'https://api.github.com', GITHUB_OUTPUT } = process.env
     const api: Api = async (method, path, body) => {
         const answer = await fetch(`${GITHUB_API_URL}${path}`, { method, headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' }, body: body === undefined ? undefined : JSON.stringify(body) })
         if (!answer.ok) {
@@ -206,13 +241,11 @@ if (import.meta.main) {
     }
     const git = gitIn(process.cwd())
     if (process.argv[2] === 'list') {
-        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify({ apps: await list(git, iconAt) }, null, 4)}\n`)
+        await writeFile(process.argv[3] ?? 'apps.json', `${JSON.stringify({ apps: await list(git, app => pageOf(app, api)) }, null, 4)}\n`)
     } else {
-        const did = await check(JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8')).pull_request, api, git)
-        console.log(did)
+        const merged = await checkAll(api, git)
         if (GITHUB_OUTPUT !== undefined) {
-            await writeFile(GITHUB_OUTPUT, `did=${did}\n`, { flag: 'a' })
+            await writeFile(GITHUB_OUTPUT, `merged=${merged}\n`, { flag: 'a' })
         }
-        process.exitCode = did === 'lacking' ? 1 : 0
     }
 }
