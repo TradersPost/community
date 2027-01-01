@@ -251,16 +251,16 @@ export default defineStrategy({ name: 'Above the trend', start: desk => () => de
 `
 const CLOCK = `import type { Instrument } from '@traderspost/accounts'
 import { useState } from 'react'
-import { defineWidget } from '../widget.ts'
+import { defineComponent } from '../component.ts'
 
-export default defineWidget({ name: 'Clock', needs: ['symbol', 'prices'], Widget: ({ symbol }: { symbol: Instrument }) => <p>{symbol.symbol}{useState(1)}</p> })
+export default defineComponent({ name: 'Clock', needs: ['symbol', 'prices'], Component: ({ symbol }: { symbol: Instrument }) => <p>{symbol.symbol}{useState(1)}</p> })
 `
 const SET: Record<string, string> = {
     'README.md': '# Above the trend',
     'traderspost.json': JSON.stringify({ listing: { category: 'Strategies' } }),
     'indicators/trend.ts': TREND,
     'strategies/above.ts': ABOVE,
-    'widgets/clock.tsx': CLOCK,
+    'components/clock.tsx': CLOCK,
 }
 const setRules = async (name: string, change: Record<string, string>, kind: App['kind'] = 'strategy') => {
     const { folder, git, all } = repository(name, { ...SET, ...change })
@@ -268,11 +268,11 @@ const setRules = async (name: string, change: Record<string, string>, kind: App[
     return missing(await fileRules(folder, all[0] ?? '', git, kind))
 }
 
-test('indicators, strategies and widgets need no program, but have to be there', async () => {
+test('indicators, strategies and components need no program, but have to be there', async () => {
     assert.deepEqual(await setRules('set', {}), [])
     assert.deepEqual(await rulesOf('not-an-app', SET), ['Its traderspost.json says how to start it', 'It can be tried with demo data', 'Made with the App Kit or an SDK of TradersPost'])
-    const { folder, git, all } = repository('no-widget', { 'README.md': 'x', 'traderspost.json': SET['traderspost.json'], 'indicators/trend.ts': TREND })
-    assert.deepEqual(missing(await fileRules(folder, all[0] ?? '', git, 'widget')), ['At least one widget'])
+    const { folder, git, all } = repository('no-component', { 'README.md': 'x', 'traderspost.json': SET['traderspost.json'], 'indicators/trend.ts': TREND })
+    assert.deepEqual(missing(await fileRules(folder, all[0] ?? '', git, 'component')), ['At least one component'])
 })
 
 test('a piece cannot reach out of itself', async () => {
@@ -292,10 +292,10 @@ test('a piece cannot reach out of itself', async () => {
         ['indicators/trend.ts', `import x from '../../mine.ts'\n${TREND}`, [IMPORT]],
         ['indicators/trend.ts', `import { useState } from 'react'\n${TREND}`, [IMPORT]],
         ['indicators/trend.ts', `import x from './gone.ts'\n${TREND}`, [IMPORT]],
-        ['widgets/clock.tsx', `${CLOCK}const a = <img alt="" src={x} />`, [REACH]],
-        ['widgets/clock.tsx', `${CLOCK}const a = { backgroundImage: 'url(//x.example)' }`, [REACH]],
-        ['widgets/clock.tsx', `import { Trader } from '@traderspost/orders'\n${CLOCK}`, ['A widget that can place orders says so']],
-        ['widgets/clock.tsx', `import x from '@traderspost/../left-pad'\n${CLOCK}`, [IMPORT]],
+        ['components/clock.tsx', `${CLOCK}const a = <img alt="" src={x} />`, [REACH]],
+        ['components/clock.tsx', `${CLOCK}const a = { backgroundImage: 'url(//x.example)' }`, [REACH]],
+        ['components/clock.tsx', `import { Trader } from '@traderspost/orders'\n${CLOCK}`, ['A component that can place orders says so']],
+        ['components/clock.tsx', `import x from '@traderspost/../left-pad'\n${CLOCK}`, [IMPORT]],
         ['strategies/above.ts', ABOVE.replace('Above the trend', 'Win rate 90%'), ['No promise of profit in its code either']],
         ['strategies/above.ts', ABOVE.replace('export default ', 'export const x = '), ['Each has a name of its own, and an `export default`']],
     ]
@@ -304,17 +304,17 @@ test('a piece cannot reach out of itself', async () => {
     }
 })
 
-test('a widget can trade when it says so, and a person looks at each change of it', async () => {
+test('a component can trade when it says so, and a person looks at each change of it', async () => {
     const order = CLOCK.replace("['symbol', 'prices']", "['sdk']").replace('{symbol.symbol}', '{client.orders.create({})}')
-    assert.deepEqual(await setRules('trades', { 'widgets/clock.tsx': order }), [])
-    const { git, all } = repository('trade-risks', { ...SET, 'widgets/clock.tsx': order }, { ...SET, 'widgets/clock.tsx': order.replace("'Clock'", "'Watch'") }, { ...SET, 'README.md': 'New' })
-    assert.deepEqual(await risks(all[0] ?? '', all[1] ?? '', git, 'widget'), ['The part that places orders changed: widgets/clock.tsx'])
+    assert.deepEqual(await setRules('trades', { 'components/clock.tsx': order }), [])
+    const { git, all } = repository('trade-risks', { ...SET, 'components/clock.tsx': order }, { ...SET, 'components/clock.tsx': order.replace("'Clock'", "'Watch'") }, { ...SET, 'README.md': 'New' })
+    assert.deepEqual(await risks(all[0] ?? '', all[1] ?? '', git, 'component'), ['The part that places orders changed: components/clock.tsx'])
 })
 
-test('what a widget asks for is read from its code', () => {
+test('what a component asks for is read from its code', () => {
     const { folder } = repository('needs', SET)
     assert.deepEqual(needsOf(piecesAt(folder)), ['symbol', 'prices'])
-    assert.deepEqual(piecesAt(folder).map(({ path, name }) => `${path} ${name}`), ['indicators/trend.ts Trend', 'strategies/above.ts Above the trend', 'widgets/clock.tsx Clock'])
+    assert.deepEqual(piecesAt(folder).map(({ path, name }) => `${path} ${name}`), ['indicators/trend.ts Trend', 'strategies/above.ts Above the trend', 'components/clock.tsx Clock'])
 })
 
 test('a person looks at what a strategy does, and an indicator goes through', async () => {
@@ -331,7 +331,7 @@ test('a person looks at what a strategy does, and an indicator goes through', as
 test('a file without a kind is an app, and one of an unknown kind is refused', () => {
     assert.equal(readApp(APP)?.kind, undefined)
     assert.equal(readApp({ ...APP, kind: 'app' })?.kind, undefined)
-    assert.equal(readApp({ ...APP, kind: 'widget' })?.kind, 'widget')
+    assert.equal(readApp({ ...APP, kind: 'component' })?.kind, 'component')
     assert.equal(readApp({ ...APP, kind: 'robot' }), undefined)
 })
 
@@ -341,6 +341,6 @@ test('the list keeps apps and the other kinds apart, and another kind waits for 
     merge()
     assert.equal(await send({ kind: 'indicator', commit: TWO }), 'merged')
     assert.equal(await send({ kind: 'strategy', commit: THREE }), 'ready')
-    const { apps, pieces } = parted([APP, { ...APP, kind: 'widget' }])
+    const { apps, pieces } = parted([APP, { ...APP, kind: 'component' }])
     assert.deepEqual([apps.length, pieces.length], [1, 1])
 })

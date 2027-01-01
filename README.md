@@ -1,6 +1,6 @@
 # The community of TradersPost
 
-Trading apps, indicators, strategies and widgets that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each one stays in the repository of its maker. Here is only the list.
+Trading apps, indicators, strategies and components that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each one stays in the repository of its maker. Here is only the list.
 
 ## Send in your app
 
@@ -15,7 +15,7 @@ Open a pull request with one new file, `apps/<owner>/<repository>.json`, with it
 }
 ```
 
-For an indicator, a strategy or a widget, the same file says what it is, as `"kind": "indicator"`. See [below](#indicators-strategies-and-widgets).
+For an indicator, a strategy or a component, the same file says what it is, as `"kind": "indicator"`. See [below](#indicators-strategies-and-components).
 
 ### The page of your app
 
@@ -62,9 +62,9 @@ A check answers in the pull request, usually within half an hour, and says what 
 - Apps that place an order without the person knowing
 - Apps that send data to places the person does not expect
 
-## Indicators, strategies and widgets
+## Indicators, strategies and components
 
-The `kind` in the file is `indicator`, `strategy` or `widget`. Without one it is an app. A repository can hold several of them, and people get them all together:
+The `kind` in the file is `indicator`, `strategy` or `component`. Without one it is an app. A repository can hold several of them, and people get them all together:
 
 ```
 README.md
@@ -72,7 +72,7 @@ LICENSE
 traderspost.json         only its "listing", as for an app
 indicators/trend.ts      export default defineIndicator({ … })
 strategies/above.ts      export default defineStrategy({ … })
-widgets/clock.tsx        export default defineWidget({ … })
+components/clock.tsx     export default defineComponent({ … })
 ```
 
 ```json
@@ -90,11 +90,11 @@ Call a set that has strategies a `strategy`. People can change what they get, an
 They need no program to start and no demo. In place of that, each file
 
 - has a `name` of its own, an `export default`, and one piece in it
-- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, every package of the [App Kit](https://github.com/TradersPost/traderspost-app-kit), `@traderspost/sdk` and the types in `../widget.ts`
+- imports only `@traderspost/engine` and files beside it. A component also imports `react`, every package of the [App Kit](https://github.com/TradersPost/traderspost-app-kit), `@traderspost/sdk` and the types in `../component.ts`
 - only calculates and shows: no network, nothing stored, no links or pictures from elsewhere, and nothing of the page around it. So words such as `fetch`, `window` and `document` are not in its code. A comment on a line of its own may have them
 - is less than 100 kB, and there are at most 40
 
-A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing else. With `orders` or `sdk` it can place orders. The list says so to people, and a person looks at each change of it.
+A component says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing else. With `orders` or `sdk` it can place orders. The list says so to people, and a person looks at each change of it.
 
 | It asks for | And gets                                                        |
 | ----------- | --------------------------------------------------------------- |
@@ -106,12 +106,12 @@ A widget says what it needs, as `needs: ['symbol', 'prices']`, and gets nothing 
 | `results`   | How the account traded in the last 90 days                      |
 | `chart`     | A live chart of the symbol, with the trades on it               |
 | `grid`      | Several charts beside each other                                |
-| `test`      | A strategy on past prices, the same one for all widgets of a test |
+| `test`      | A strategy on past prices, the same one for all parts of a test |
 | `signals`   | Word of each order that fills                                   |
 | `orders`    | The order form, one-tap trading, and closing and canceling      |
 | `sdk`       | The client of the SDK, for every call there is                  |
 
-The [widgets of the App Kit](https://github.com/TradersPost/traderspost-app-kit/tree/main/widgets) show how.
+The [components of the App Kit](https://github.com/TradersPost/traderspost-app-kit/tree/main/components) show how.
 
 A strategy follows its own rules on prices. One that follows the trades of somebody else does not get on the list. And none of them names a win rate or a return: a test on past prices is simulated.
 

@@ -75,7 +75,7 @@ const QUESTIONS = [
     'It sends nothing to other places that the person does not expect',
     'It does not look like an app of TradersPost or of a broker',
 ]
-/** For indicators, strategies and widgets. The check looked at what they import and reach already. */
+/** For indicators, strategies and components. The check looked at what they import and reach already. */
 const PIECE_QUESTIONS = [
     'It does what it says, and it is good enough to show',
     'It does not promise profit or give advice, and names no results of its own',
@@ -226,7 +226,7 @@ export async function list(git: Git, more: (app: App) => Promise<object>): Promi
  */
 export const parted = (all: object[]): { apps: object[]; pieces: object[] } => ({ apps: all.filter(one => !('kind' in one)), pieces: all.filter(one => 'kind' in one) })
 
-/** What is in its code: whether it can place orders, and for what is no app each piece by its name and what its widgets ask for. */
+/** What is in its code: whether it can place orders, and for what is no app each piece by its name and what its components ask for. */
 async function codeOf({ repository, commit, kind }: App): Promise<object> {
     const folder = await mkdtemp(join(tmpdir(), 'app-'))
     const git = gitIn(folder)
