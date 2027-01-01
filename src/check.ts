@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import { type App, canTrade, fileOf, fileRules, type Git, isSame, needsOf, ownerOf, piecesAt, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const run = promisify(execFile)
-export const PLACE = 'TradersPost/community-apps'
+export const PLACE = 'TradersPost/community'
 export const LABELS = { ready: 'ready to review', lacking: 'needs changes', update: 'update' } as const
 /** In the message of a merge that no person decided. */
 const BY_ITSELF = 'Merged by the check, without a person.'

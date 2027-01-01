@@ -130,7 +130,7 @@ function gitHub(name: string) {
     const main = repository(name, { 'README.md': '' })
     const state = { labels: new Set<string>(), comments: [] as string[], file: '', path: fileOf(APP.repository), status: 'added', files: 1 }
     const api: Api = async (method, path, body: any) => {
-        const end = path.replace('/repos/TradersPost/community-apps', '')
+        const end = path.replace('/repos/TradersPost/community', '')
         if (path === '/repos/Ann/order-pad') return { full_name: 'Ann/order-pad', private: false, archived: false, size: 1, license: { spdx_id: 'MIT' } }
         if (end.startsWith('/collaborators/')) return { permission: end.includes('/jon/') ? 'admin' : 'read' }
         if (end.startsWith('/pulls/1/files')) return Array.from({ length: state.files }, () => ({ filename: state.path, status: state.status, sha: 'x' }))

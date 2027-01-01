@@ -1,4 +1,4 @@
-# Community apps for TradersPost
+# The community of TradersPost
 
 Trading apps, indicators, strategies and widgets that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each one stays in the repository of its maker. Here is only the list.
 
@@ -115,7 +115,7 @@ This finds what usually comes with a bad update. It does not prove that an updat
 
 ## Take an app off
 
-Open a pull request that deletes its file. Is something wrong with an app of somebody else? [Tell us](https://github.com/TradersPost/community-apps/issues/new). Who has an app already keeps their copy.
+Open a pull request that deletes its file. Is something wrong with an app of somebody else? [Tell us](https://github.com/TradersPost/community/issues/new). Who has an app already keeps their copy.
 
 ## Good to know
 
