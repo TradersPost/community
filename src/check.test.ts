@@ -58,7 +58,7 @@ test('an app with all it needs has nothing missing', async () => {
 
 test('what is missing in the files is found', async () => {
     assert.deepEqual(await rulesOf('key', { ...GOOD, 'src/a.ts': `ghp_${'x'.repeat(36)}` }), ['No keys or passwords in it'])
-    assert.deepEqual(await rulesOf('mock', { ...GOOD, 'traderspost.json': JSON.stringify({ client: { start: ['x'] }, listing: { category: 'Trading' } }) }), ['It can be tried with invented accounts'])
+    assert.deepEqual(await rulesOf('mock', { ...GOOD, 'traderspost.json': JSON.stringify({ client: { start: ['x'] }, listing: { category: 'Trading' } }) }), ['It can be tried with demo data'])
     assert.deepEqual(await rulesOf('other', { ...GOOD, 'package.json': '{"name":"traderspost-thing"}' }), ['Made with the App Kit or an SDK of TradersPost'])
     assert.deepEqual(await rulesOf('strange', { ...GOOD, 'package-lock.json': lock({ ws: 'https://registry.npmjs.org.evil.example/ws.tgz' }) }), ['Its packages come from the usual places'])
 })

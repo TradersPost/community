@@ -159,7 +159,7 @@ export async function fileRules(folder: string, commit: string, git: Git): Promi
         ...pageRules(readPage(await read('traderspost.json')), path => files.find(one => one.path === path)?.size),
         { title: 'No keys or passwords in it', isMet: keys.length === 0, says: keys.length === 0 ? undefined : `Look at ${some(keys)}.` },
         { title: 'Its traderspost.json says how to start it', isMet: parts.some(({ start }) => isWords(start)) },
-        { title: 'It can be tried with invented accounts', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the apps of TradersPost have, and a demo command in its traderspost.json.' },
+        { title: 'It can be tried with demo data', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the apps of TradersPost have, and a demo command in its traderspost.json.' },
         { title: 'Made with the App Kit or an SDK of TradersPost', isMet: manifests.some(text => /traderspost/i.test(text.replace(/"(?:name|description)"\s*:\s*"[^"]*"/g, ''))) },
         { title: 'Its packages come from the usual places', isMet: strange.length === 0, says: strange.length === 0 ? undefined : `Look at ${some(strange)}.` },
     ]
