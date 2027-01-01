@@ -5,42 +5,42 @@
             "name": "Chart",
             "says": "Trade from a live chart",
             "repository": "TradersPost/traderspost-chart-app",
-            "commit": "14a7590897f9bc565ad4259d170a96dfcf6d1dbc"
+            "commit": "56333f2ff31536e4c7d055dd6e695f594fef40b3"
         },
         {
             "id": "portfolio",
             "name": "Portfolio",
             "says": "All your accounts",
             "repository": "TradersPost/traderspost-portfolio-app",
-            "commit": "808072fbeb1d1801c249a5a54322d2eb2e05ea9d"
+            "commit": "acd1e1bcbf5ee150b36611860ab101d86cc26592"
         },
         {
             "id": "analytics",
             "name": "Analytics",
             "says": "How you really trade",
             "repository": "TradersPost/traderspost-analytics-app",
-            "commit": "e42ec5f8048da27d6f7ccb44ec865a82d7faa67a"
+            "commit": "6fa2c1ee567257f344ba0aadc59795293a4c7061"
         },
         {
             "id": "backtest",
             "name": "Backtest",
             "says": "Try a trading idea",
             "repository": "TradersPost/traderspost-backtest-app",
-            "commit": "89212e7b0cabba3d41dfd9e9ee275f8eb077fdc5"
+            "commit": "0b5d2a9eb26e38122860871b8f9a2163ab0cb46c"
         },
         {
             "id": "scalping",
             "name": "Scalping",
             "says": "Trade at one tap",
             "repository": "TradersPost/traderspost-scalping-app",
-            "commit": "fa2a43bd9110d33313ce244fec3318321a0ecae2"
+            "commit": "ceffa28ac1fa0910d713176bf3f0508d58b316fd"
         },
         {
             "id": "copier",
             "name": "Copier",
             "says": "One trade, all accounts",
             "repository": "TradersPost/traderspost-copier-app",
-            "commit": "0f59e9123ce218e33ecc4690c49796e5332effa0"
+            "commit": "3d72470153184af3c3b33a6d406be206b5ce4368"
         }
     ]
 }
