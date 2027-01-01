@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+    pull_request:
+        paths-ignore: ['apps/**']
+    push:
+        branches: [main]
+        paths-ignore: ['apps/**']
+
+permissions:
+    contents: read
+
+jobs:
+    tests:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@v6
+              with: { persist-credentials: false }
+            - uses: actions/setup-node@v6
+              with: { node-version: 26.15.0 }
+            - run: node --test

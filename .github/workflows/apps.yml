@@ -1,0 +1,58 @@
+# Checks an app that is sent in, and keeps the list. It always runs the program of `main`, and never anything of a pull request or of an app.
+name: Apps
+
+on:
+    pull_request_target:
+        types: [opened, synchronize, reopened, ready_for_review]
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions: {}
+
+jobs:
+    check:
+        if: github.event_name == 'pull_request_target'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        concurrency:
+            group: check-${{ github.event.pull_request.number }}
+        permissions:
+            contents: write
+            pull-requests: write
+            issues: write
+        outputs:
+            did: ${{ steps.check.outputs.did }}
+        steps:
+            - uses: actions/checkout@v6
+              with: { ref: main, fetch-depth: 0, persist-credentials: false }
+            - uses: actions/setup-node@v6
+              with: { node-version: 26.15.0 }
+            - id: check
+              run: node src/check.ts
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+
+    list:
+        needs: check
+        if: "!cancelled() && github.ref == 'refs/heads/main' && (github.event_name != 'pull_request_target' || needs.check.outputs.did == 'merged')"
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # One at a time. The last one that waits has all changes of those before it.
+        concurrency: { group: list }
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v6
+              with: { ref: main, fetch-depth: 0 }
+            - uses: actions/setup-node@v6
+              with: { node-version: 26.15.0 }
+            - run: node src/check.ts list "$RUNNER_TEMP/apps.json"
+            - name: Put it on the branch list
+              run: |
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  if git fetch --quiet origin list; then git switch --quiet list; else git switch --quiet --orphan list; fi
+                  cp "$RUNNER_TEMP/apps.json" apps.json
+                  git add apps.json
+                  git diff --cached --quiet || { git commit --quiet --message 'Make the list' && git push --quiet origin list; }

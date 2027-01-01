@@ -1,0 +1,65 @@
+# Community apps for TradersPost
+
+Trading apps that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each app stays in the repository of its maker. Here is only the list.
+
+## Send in your app
+
+Open a pull request with one new file, `apps/<owner>/<repository>.json`, with its path in small letters:
+
+```json
+{
+    "name": "Order pad",
+    "says": "Buy and sell with the keys of your keyboard",
+    "repository": "ann/order-pad",
+    "commit": "the full id of the commit, 40 letters and numbers"
+}
+```
+
+A check answers in the pull request and says what is missing. Then a person looks at the app, and when they merge it, it is on the list.
+
+### What an app needs
+
+- It is public on GitHub, and it is yours
+- An open licence, and a README
+- It is made with the App Kit or an SDK of TradersPost
+- Its `traderspost.json` says how to start it, and has a `demo` that works with invented accounts
+- No keys or passwords, no links to other files, and less than 30 MB
+- Packages from npm or from the releases of TradersPost
+- A name and one sentence that do not promise profit, and do not look as if TradersPost made it
+
+### What we do not take
+
+- Apps that promise profit or tell people what to buy or sell
+- Apps that copy trades from one person to another, or ask for a password or key of somebody
+- Apps that place an order without the person knowing
+- Apps that send data to places the person does not expect
+
+## Updates
+
+Change the `commit` in the file of your app, in a new pull request. People get exactly that commit, and never one that is not here.
+
+**Most updates go through by themselves**, in about a minute. A person only looks when something changed that can do harm, compared with the last version a person looked at:
+
+- new addresses it talks to
+- other packages, or other commands to start it
+- the part that places orders
+- code or files that a person cannot read
+- its name or its sentence
+
+This finds what usually comes with a bad update. It does not prove that an update is good.
+
+## Take an app off
+
+Open a pull request that deletes its file. Is something wrong with an app of somebody else? [Tell us](https://github.com/TradersPost/community-apps/issues/new). Who has an app already keeps their copy.
+
+## Good to know
+
+The maker of an app is responsible for it, not TradersPost. Being on this list is no advice and no recommendation. Trading can lose money. Try an app with invented accounts first.
+
+## For those who review
+
+- The check puts `ready to review` on what waits for you, with what to look at and a link to the changes
+- Merging puts it on the list. To say no, write why and close it
+- To take an app off at once, delete its file on `main`
+
+The list is `apps.json` on the branch `list`, made from the files here. Do not change it by hand. The check is in `src`. It reads apps and never runs them. Try a change of it with `node --test`.

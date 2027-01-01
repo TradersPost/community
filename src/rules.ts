@@ -1,0 +1,245 @@
+// What an app needs to be on the list, and what in an update a person has to look at. It reads files, and never runs anything of an app.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+export interface App {
+    repository: string
+    commit: string
+    name: string
+    says: string
+}
+
+/** One thing an app needs. `says` is what to do when it is not there. */
+export interface Rule {
+    id?: string
+    title: string
+    isMet: boolean
+    says?: string
+}
+
+/** Runs git in the folder of an app and gives what it writes. */
+export type Git = (...args: string[]) => Promise<string>
+
+const isRepository = (text: unknown): text is string => typeof text === 'string' && /^[\w-]{1,39}\/[\w.-]{1,100}$/.test(text) && !text.includes('..')
+const isCommit = (text: unknown): text is string => typeof text === 'string' && /^[0-9a-f]{40}$/.test(text)
+export const isSame = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase()
+export const ownerOf = (repository: string): string => repository.split('/')[0] ?? ''
+export const isOurs = (repository: string): boolean => isSame(ownerOf(repository), 'TradersPost')
+/** Each app has a file of its own, so that two requests never touch the same one. */
+export const fileOf = (repository: string): string => `apps/${repository.toLowerCase()}.json`
+
+export function readApp(value: unknown): App | undefined {
+    const { repository, commit, name, says } = (value ?? {}) as Record<string, unknown>
+
+    return isRepository(repository) && isCommit(commit) && typeof name === 'string' && typeof says === 'string' ? { name, says, repository, commit } : undefined
+}
+
+const PROMISES = /guarantee|risk[- ]?free|no[- ]risk|get rich|can(?:no|')t lose|never lose|win[- ]?rate|sure (?:profit|win)|easy money|always (?:wins?|profit)|\d\s*(?:%|percent|x\b)/i
+
+export function wordRules({ name, says, repository }: Pick<App, 'name' | 'says' | 'repository'>): Rule[] {
+    const all = `${name} ${says}`
+
+    return [
+        { title: 'A name of 2 to 30 letters', isMet: /^[\p{L}\p{N}][\p{L}\p{N} .'&+-]{1,29}$/u.test(name) },
+        { title: 'One sentence of 10 to 90 letters that says what it does, without a link', isMet: says.length >= 10 && says.length <= 90 && !/[\n<>`@]|https?:|www\./i.test(says) },
+        { title: 'No promise of profit, and no numbers about it', isMet: !PROMISES.test(all) },
+        ...(isOurs(repository) ? [] : [{ title: 'It does not look as if TradersPost made it', isMet: !/traders\s*post|official/i.test(all) }]),
+    ]
+}
+
+/** What GitHub says of a repository. */
+export interface Repository {
+    full_name: string
+    private: boolean
+    archived: boolean
+    size: number
+    license: { spdx_id: string | null } | null
+}
+const LICENCES = ['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'Unlicense', 'CC0-1.0', 'MPL-2.0', 'LGPL-3.0', 'GPL-2.0', 'GPL-3.0', 'AGPL-3.0']
+
+/** `isMember` is somebody who works at TradersPost, and may send in its apps. */
+export function repositoryRules({ full_name, private: isPrivate, archived, license }: Repository, sender: string, isMember: boolean): Rule[] {
+    return [
+        { id: 'public', title: 'Everybody can see its code', isMet: !isPrivate && !archived },
+        { title: 'It is yours', isMet: isSame(ownerOf(full_name), sender) || (isOurs(full_name) && isMember) },
+        { title: 'An open licence, so that others may use and change it', isMet: LICENCES.includes(license?.spdx_id ?? ''), says: 'Put a file LICENSE in it, such as the one of the MIT licence.' },
+    ]
+}
+
+/** What keys look like, and files that are made to hold them. */
+const KEYS = [
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    /\b(?:sk|rk)[-_](?:live|test|ant|proj)[-_][\w-]{16,}/,
+    /\bgh[pousr]_\w{30,}/,
+    /\bgithub_pat_\w{30,}/,
+    /\bAKIA[0-9A-Z]{16}\b/,
+    /\bxox[abprs]-[\w-]{10,}/,
+    /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/,
+    /TRADERSPOST_TOKEN\s*[=:]\s*["']?(?!mock-token)[\w-]{16,}/,
+]
+const KEY_FILES = /(?:^|\/)(?:.+\.(?:pem|p12|key|keystore|jks)|id_(?:rsa|ed25519))$/
+const SETTINGS = /(?:^|\/)\.env(?:\..+)?$/
+/** A setting with a value. What starts like this is in the page of the app anyway, so it is no secret. */
+const SECRET_SETTING = /^\s*(?:export\s+)?(?!EXPO_PUBLIC_|VITE_|NEXT_PUBLIC_|#)\w+[ \t]*=[ \t]*\S/m
+
+export const hasKey = (file: string, text: string): boolean => KEY_FILES.test(file) || KEYS.some(key => key.test(text)) || (SETTINGS.test(file) && SECRET_SETTING.test(text))
+
+const MOST_FILES = 3_000
+const MOST_BYTES = 30_000_000
+/** Packages come from where everybody gets them, and from the releases of TradersPost. */
+const FROM = /^https:\/\/(?:registry\.npmjs\.org\/|github\.com\/TradersPost\/)/
+const MANIFESTS = /(?:^|\/)(?:package\.json|composer\.json|go\.mod|Cargo\.toml|Gemfile|pyproject\.toml|requirements\.txt|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|[^/]+\.csproj)$/
+
+/** Looks at the files of a commit, which are also in the folder. */
+export async function fileRules(folder: string, commit: string, git: Git): Promise<Rule[]> {
+    const files = (await git('ls-tree', '-r', '-z', '--long', commit))
+        .split('\0')
+        .filter(Boolean)
+        .map(line => {
+            const [, mode = '', size = '', path = ''] = /^(\d+) \w+ \w+ +(\d+|-)\t(.+)$/s.exec(line) ?? []
+
+            return { mode, size: Number(size) || 0, path }
+        })
+    const isSmall = files.length <= MOST_FILES && files.reduce((sum, { size }) => sum + size, 0) <= MOST_BYTES
+    const isPlain = files.every(({ mode }) => mode.startsWith('100'))
+    const first: Rule[] = [
+        { title: 'Less than 30 MB, and no links to other files', isMet: isSmall && isPlain },
+        { title: 'A README', isMet: files.some(({ path }) => /^readme(?:\.\w+)?$/i.test(path)) },
+    ]
+    if (!isSmall || !isPlain) {
+        // A link could lead out of the folder, so nothing in it is read.
+        return first
+    }
+    const read = (path: string) => readFile(join(folder, path), 'utf8').catch(() => '')
+    const keys: string[] = []
+    for (const { path } of files) {
+        if (hasKey(path, await read(path))) {
+            keys.push(path)
+        }
+    }
+    const readAll = (which: RegExp) => Promise.all(files.filter(({ path }) => which.test(path)).map(({ path }) => read(path)))
+    const manifests = await readAll(MANIFESTS)
+    const strange = (await readAll(/(?:^|\/)package-lock\.json$/)).flatMap(strangers)
+    const parts = partsIn(await read('traderspost.json'))
+
+    return [
+        ...first,
+        { title: 'No keys or passwords in it', isMet: keys.length === 0, says: keys.length === 0 ? undefined : `Look at ${some(keys)}.` },
+        { title: 'Its traderspost.json says how to start it', isMet: parts.some(({ start }) => isWords(start)) },
+        { title: 'It can be tried with invented accounts', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the demo apps of TradersPost have, and a demo command in its traderspost.json.' },
+        { title: 'Made with the App Kit or an SDK of TradersPost', isMet: manifests.some(text => /traderspost/i.test(text.replace(/"(?:name|description)"\s*:\s*"[^"]*"/g, ''))) },
+        { title: 'Its packages come from the usual places', isMet: strange.length === 0, says: strange.length === 0 ? undefined : `Look at ${some(strange)}.` },
+    ]
+}
+
+const isWords = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(one => typeof one === 'string')
+
+function partsIn(text: string): { start?: unknown; demo?: unknown }[] {
+    try {
+        const { client, server } = JSON.parse(text)
+
+        return [client, server].filter(part => typeof part === 'object' && part !== null)
+    } catch {
+        return []
+    }
+}
+
+const some = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
+
+type Packages = Record<string, { resolved?: unknown; link?: unknown }>
+const packagesIn = (lock: string): Packages => JSON.parse(lock).packages ?? {}
+
+function strangers(lock: string): string[] {
+    try {
+        return Object.entries(packagesIn(lock))
+            .filter(([, { resolved, link }]) => resolved !== undefined && link !== true && !FROM.test(String(resolved)))
+            .map(([name]) => name.replace(/^.*node_modules\//, ''))
+    } catch {
+        return ['package-lock.json']
+    }
+}
+
+const PICTURES = /\.(?:png|jpe?g|webp|gif|ico|svg|woff2?|ttf|otf|mp3|wav)$/i
+/** What starts an app, or changes what it may do. */
+const STARTS = /(?:^|\/)(?:traderspost\.json|\.npmrc|\.env(?:\..+)?|Dockerfile|[^/]+\.(?:sh|ps1|bat|cmd))$/
+const LOCKS = /(?:^|\/)(?:yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|npm-shrinkwrap\.json|composer\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|uv\.lock|poetry\.lock|[^/]*gradle\.lockfile|Package\.resolved)$/
+/** Places an order, in the SDKs, the App Kit and the API. */
+const ORDERS = /orders?\s*(?:\(\))?\s*(?:\.|->|::)\s*(?:create|place|submit|send|modify|replace|update)|(?:create|place|submit|send|modify|replace)_?orders?\b|\/orders?\b|webhook/i
+const HIDES = String.raw`(^|[^A-Za-z_])(eval|atob) *\(|new +Function|fromCharCode|child_process|execSync|shell_exec|subprocess|import *\( *[^'"\` ]`
+/** No person writes lines like that. */
+const LONG_LINE = 3_000
+
+/**
+ * What in the newer commit a person has to look at, compared with the one that a person looked at last. Empty when an update can go through by itself.
+ * It is a sieve and no proof: it finds what usually comes with a bad update.
+ */
+export async function risks(before: string, now: string, git: Git): Promise<string[]> {
+    const lines = async (...args: string[]) => (await git(...args)).split('\n').filter(Boolean)
+    const show = (commit: string, path: string) => git('show', `${commit}:${path}`).catch(() => '')
+    const changed = (await git('diff', '--no-renames', '--name-only', '-z', before, now)).split('\0').filter(Boolean)
+    const is = (path: string) => (text: RegExp) => text.test(path)
+    const code = changed.filter(path => !PICTURES.test(path) && !/\.(?:md|txt)$|(?:^|\/)(?:LICENSE|NOTICE)$/i.test(path))
+    const found: string[] = []
+    const add = (title: string, which: string[]) => which.length > 0 && found.push(`${title}: ${some([...new Set(which)])}`)
+
+    /** What is in the files of one commit and was not there before. */
+    const more = async (pattern: string, ...what: string[]) => {
+        const grep = (commit: string): Promise<string[]> =>
+            lines('grep', ...what, '-hIE', pattern, commit, '--', ':!*.md', ':!*package-lock.json').catch(error => {
+                // Nothing found is 1. Anything else is not an answer.
+                if ((error.code ?? error.status) === 1) {
+                    return []
+                }
+                throw error
+            })
+        const old = new Set(await grep(before))
+
+        return (await grep(now)).filter(line => !old.has(line))
+    }
+    add('It talks to new addresses', await more(String.raw`(https?|wss?)://[A-Za-z0-9._-]+`, '-o'))
+    add('It has code that can hide what it does', (await more(HIDES)).map(line => line.trim().slice(0, 60)))
+    add('The way it starts changed', changed.filter(path => is(path)(STARTS)))
+
+    const isManifest = (path: string) => is(path)(MANIFESTS)
+    const packages = changed.filter(path => is(path)(LOCKS) || (isManifest(path) && !path.endsWith('package.json')))
+    for (const path of changed.filter(one => one.endsWith('package.json'))) {
+        const scripts = async (commit: string) => parsed(await show(commit, path))?.scripts ?? {}
+        if (JSON.stringify(await scripts(before)) !== JSON.stringify(await scripts(now))) {
+            found.push(`The commands in ${path} changed`)
+        }
+        // Without a lock file nobody knows which version people get.
+        if ((await show(now, path.replace(/package\.json$/, 'package-lock.json'))) === '') {
+            packages.push(path)
+        }
+    }
+    for (const path of changed.filter(one => one.endsWith('package-lock.json'))) {
+        const from = async (commit: string) => Object.entries((parsed(await show(commit, path))?.packages ?? {}) as Packages).map(([name, { resolved }]) => ({ name: name.replace(/^.*node_modules\//, ''), resolved: String(resolved) }))
+        const old = new Set((await from(before)).map(({ resolved }) => resolved))
+        packages.push(...(await from(now)).filter(({ resolved }) => !old.has(resolved) && !/^https:\/\/(?:github\.com\/TradersPost\/|registry\.npmjs\.org\/@traderspost\/)/.test(resolved)).map(({ name }) => name))
+    }
+    add('It uses other packages', packages)
+
+    const unreadable = (await lines('diff', '--no-renames', '--numstat', before, now)).flatMap(line => (line.startsWith('-\t-\t') ? [line.slice(4)] : [])).filter(path => !PICTURES.test(path))
+    const ordering: string[] = []
+    for (const path of code.filter(one => !/package(?:-lock)?\.json$/.test(one))) {
+        const text = await show(now, path)
+        if (text.split('\n').some(line => line.length > LONG_LINE)) {
+            unreadable.push(path)
+        }
+        if (!/(?:^|\/)(?:mocks?|tests?|e2e)\/|\.(?:test|spec)\./.test(path) && (ORDERS.test(text) || ORDERS.test(await show(before, path)))) {
+            ordering.push(path)
+        }
+    }
+    add('It has files that a person cannot read', unreadable)
+    add('The part that places orders changed', ordering)
+
+    return found
+}
+
+function parsed(text: string): { scripts?: object; packages?: object } | undefined {
+    try {
+        return JSON.parse(text)
+    } catch {
+        return undefined
+    }
+}

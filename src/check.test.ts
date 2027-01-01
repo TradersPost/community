@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, test } from 'node:test'
+import { type Api, check, list, type Look, type Pull } from './check.ts'
+import { type App, fileOf, fileRules, type Git, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'community-'))
+after(() => rmSync(root, { recursive: true, force: true }))
+
+const [ONE, TWO, THREE] = ['a', 'b', 'c'].map(letter => letter.repeat(40)) as [string, string, string]
+const APP: App = { repository: 'Ann/order-pad', commit: ONE, name: 'Order pad', says: 'Buy and sell with the keys of your keyboard' }
+const missing = (rules: Rule[]) => rules.filter(({ isMet }) => !isMet).map(({ title }) => title)
+const lock = (packages: Record<string, string>) => JSON.stringify({ packages: Object.fromEntries(Object.entries(packages).map(([name, resolved]) => [`node_modules/${name}`, { resolved }])) })
+const npm = (name: string, version: string) => `https://registry.npmjs.org/${name}/-/${version}.tgz`
+
+const GOOD: Record<string, string> = {
+    'README.md': '# Order pad',
+    'package.json': JSON.stringify({ name: 'order-pad', scripts: { start: 'vite' }, dependencies: { '@traderspost/sdk': '1' } }),
+    'package-lock.json': lock({ ws: npm('ws', '8') }),
+    'traderspost.json': JSON.stringify({ client: { start: ['npm', 'start'], demo: ['npm', 'run', 'demo'] } }),
+    'src/page.ts': "export const title = 'Order pad'\nfetch('https://api.example.com')",
+    'src/send.ts': 'export const buy = (api: any) => api.orders.create({})',
+}
+
+/** A repository with a commit for each set of files. `undefined` takes a file away. */
+function repository(name: string, ...commits: Record<string, string | undefined>[]) {
+    const folder = join(root, name)
+    mkdirSync(folder, { recursive: true })
+    const run = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.quotePath=false', ...args], { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const git: Git = async (...args) => run(...args)
+    const commit = (files: Record<string, string | undefined>, message = 'change') => {
+        for (const [path, text] of Object.entries(files)) {
+            mkdirSync(dirname(join(folder, path)), { recursive: true })
+            text === undefined ? rmSync(join(folder, path)) : writeFileSync(join(folder, path), text)
+        }
+        run('add', '--all')
+        run('commit', '--quiet', '--allow-empty', '-m', message)
+
+        return run('rev-parse', 'HEAD').trim()
+    }
+    run('init', '--quiet')
+
+    return { folder, git, commit, all: commits.map(files => commit(files)) }
+}
+const rulesOf = async (name: string, files: Record<string, string>) => {
+    const { folder, git, all } = repository(name, files)
+
+    return missing(await fileRules(folder, all[0] ?? '', git))
+}
+
+test('an app with all it needs has nothing missing', async () => {
+    assert.deepEqual(await rulesOf('good', GOOD), [])
+    assert.deepEqual(missing(wordRules(APP)), [])
+})
+
+test('what is missing in the files is found', async () => {
+    assert.deepEqual(await rulesOf('key', { ...GOOD, 'src/a.ts': `ghp_${'x'.repeat(36)}` }), ['No keys or passwords in it'])
+    assert.deepEqual(await rulesOf('mock', { ...GOOD, 'traderspost.json': JSON.stringify({ client: { start: ['x'] } }) }), ['It can be tried with invented accounts'])
+    assert.deepEqual(await rulesOf('other', { ...GOOD, 'package.json': '{"name":"traderspost-thing"}' }), ['Made with the App Kit or an SDK of TradersPost'])
+    assert.deepEqual(await rulesOf('strange', { ...GOOD, 'package-lock.json': lock({ ws: 'https://registry.npmjs.org.evil.example/ws.tgz' }) }), ['Its packages come from the usual places'])
+})
+
+test('a link to another file is refused, and nothing is read', async () => {
+    const { folder, git, commit } = repository('linked', GOOD)
+    symlinkSync('/etc/hosts', join(folder, 'hosts'))
+    assert.deepEqual(missing(await fileRules(folder, commit({}), git)), ['Less than 30 MB, and no links to other files'])
+})
+
+test('words that promise profit or look like ours are refused', () => {
+    const bad = (change: Partial<App>) => missing(wordRules({ ...APP, ...change })).length
+    for (const says of ['Makes 20% a month for you', 'A guaranteed way to trade', 'Risk-free option selling', 'See it at https://x.example', 'Too short', '<b>Order pad for you</b>']) {
+        assert.equal(bad({ says }), 1, says)
+    }
+    assert.equal(bad({ name: 'TradersPost Pro' }), 1)
+    assert.equal(bad({ name: 'TradersPost Chart', repository: 'TradersPost/chart' }), 0)
+})
+
+test('only the one who owns it can send it in', () => {
+    const one: Repository = { full_name: 'ann/order-pad', private: false, archived: false, size: 1, license: { spdx_id: 'MIT' } }
+    assert.deepEqual(missing(repositoryRules(one, 'Ann', false)), [])
+    assert.deepEqual(missing(repositoryRules(one, 'bob', true)), ['It is yours'])
+    assert.deepEqual(missing(repositoryRules({ ...one, full_name: 'TradersPost/x' }, 'bob', true)), [])
+    assert.equal(missing(repositoryRules({ ...one, private: true, license: null }, 'ann', false)).length, 2)
+})
+
+test('an update is compared with the version a person looked at', async () => {
+    const { git, commit, all } = repository('update', GOOD)
+    const base = all[0] ?? ''
+    /** What is found when only these files are different. */
+    const found = async (files: Record<string, string | undefined>) => {
+        await git('checkout', '--quiet', '--force', '--detach', base)
+
+        return (await risks(base, commit(files), git)).map(one => one.replace(/:.*/, ''))
+    }
+    assert.deepEqual(await found({ 'src/page.ts': "export const title = 'A better pad'\nfetch('https://api.example.com/v2')", 'README.md': 'See https://new.example', 'a.png': '\0x' }), [])
+    assert.deepEqual(await found({ 'package-lock.json': lock({ ws: npm('ws', '8'), '@traderspost/sdk': npm('@traderspost/sdk', '2') }) }), [], 'a newer SDK of TradersPost')
+
+    assert.deepEqual(await found({ 'src/page.ts': "fetch('https://evil.example')" }), ['It talks to new addresses'])
+    assert.deepEqual(await found({ 'src/page.ts': "eval(atob('eA=='))" }), ['It has code that can hide what it does'])
+    assert.deepEqual(await found({ 'src/send.ts': 'export const buy = (api: any) => api.orders.create({ quantity: 100 })' }), ['The part that places orders changed'])
+    assert.deepEqual(await found({ 'src/send.ts': undefined }), ['The part that places orders changed'])
+    assert.deepEqual(await found({ 'package-lock.json': lock({ ws: npm('ws', '9') }) }), ['It uses other packages'])
+    assert.deepEqual(await found({ 'package.json': (GOOD['package.json'] ?? '').replace('vite', 'sh x') }), ['The commands in package.json changed'])
+    assert.deepEqual(await found({ 'traderspost.json': '{}' }), ['The way it starts changed'])
+    assert.deepEqual(await found({ 'src/x.bin': '\0x' }), ['It has files that a person cannot read'])
+    assert.deepEqual(await found({ 'src/x.js': 'x'.repeat(4_000) }), ['It has files that a person cannot read'])
+})
+
+/** GitHub with one pull request, and `main` of this repository. */
+function gitHub(name: string) {
+    const main = repository(name, { 'README.md': '' })
+    const state = { labels: new Set<string>(), comments: [] as string[], file: '', path: fileOf(APP.repository), status: 'added', files: 1 }
+    const api: Api = async (method, path, body: any) => {
+        const end = path.replace('/repos/TradersPost/community-apps', '')
+        if (path === '/repos/Ann/order-pad') return { full_name: 'Ann/order-pad', private: false, archived: false, size: 1, license: { spdx_id: 'MIT' } }
+        if (end.startsWith('/collaborators/')) return { permission: end.includes('/jon/') ? 'admin' : 'read' }
+        if (end.startsWith('/pulls/1/files')) return Array.from({ length: state.files }, () => ({ filename: state.path, status: state.status, sha: 'x' }))
+        if (end === '/git/blobs/x') return { size: state.file.length, content: Buffer.from(state.file).toString('base64') }
+        if (end === '/issues/1/comments') return state.comments.push(body.body)
+        if (end === '/issues/1/labels') return state.labels.add(body.labels[0])
+        if (method === 'DELETE') return state.labels.delete(decodeURIComponent(end.split('/').at(-1) ?? ''))
+        if (end === '/pulls/1/merge') {
+            assert.equal(body.sha, 'head')
+
+            return main.commit({ [state.path]: state.file }, `${body.commit_title}\n\n${body.commit_message}`)
+        }
+        throw new Error(`${method} ${path}`)
+    }
+    const seen: (string | undefined)[] = []
+    const send = (app: Partial<App>, { by = 'ann', from = 'ann', found = [] as string[], isMet = true } = {}) => {
+        state.file = JSON.stringify({ ...APP, ...app })
+        const pull: Pull = { number: 1, draft: false, user: { login: by }, head: { sha: 'head', repo: { owner: { login: from } } } }
+        const lookAt: Look = async (_, before) => (seen.push(before), { rules: [{ title: 'Fine', isMet, says: '`@everybody` <b>' }], risks: before === undefined ? [] : [...found] })
+
+        return check(pull, api, main.git, lookAt)
+    }
+    /** A person presses the button. */
+    const merge = () => main.commit({ [state.path]: state.file }, 'Add an app (#1)')
+    const listed = async () => (await list(main.git, async () => undefined)).map((one: any) => `${one.commit[0]} ${one.isReviewed}`)
+
+    return { state, send, merge, listed, seen }
+}
+
+test('a person looks at a new app, and a harmless update goes through by itself', async () => {
+    const { state, send, merge, listed, seen } = gitHub('flow')
+    assert.equal(await send({}), 'ready')
+    assert.deepEqual([...state.labels], ['ready to review'])
+    assert.deepEqual(await listed(), [], 'nothing is on the list before somebody looked')
+    merge()
+    assert.deepEqual(await listed(), ['a true'])
+
+    assert.equal(await send({ commit: TWO }), 'merged')
+    assert.deepEqual(await listed(), ['b false'])
+
+    assert.equal(await send({ commit: THREE }, { found: ['It talks to new addresses: x'] }), 'ready')
+    assert.deepEqual(await listed(), ['b false'])
+    assert.deepEqual(seen, [undefined, ONE, ONE], 'always compared with the one that a person looked at, so that small steps do not add up')
+    merge()
+    assert.deepEqual(await listed(), ['c true'])
+})
+
+test('an update with other words, or from somebody else, waits for a person', async () => {
+    const { send, merge } = gitHub('words')
+    await send({})
+    merge()
+    assert.equal(await send({ commit: TWO, says: 'Something else that it does now' }), 'ready')
+    assert.equal(await send({ commit: TWO }, { from: 'bob' }), 'ready')
+    assert.equal(await send({ commit: TWO }, { by: 'bob', from: 'bob' }), 'lacking', 'not theirs')
+})
+
+test('what is not right is refused, and its words do nothing at GitHub', async () => {
+    const { state, send } = gitHub('wrong')
+    assert.equal(await send({}, { isMet: false }), 'lacking')
+    assert.doesNotMatch(state.comments.at(-1) ?? '', /@everybody|<b>/)
+    assert.equal(await send({ commit: 'main' }), 'lacking')
+    assert.equal(await send({ repository: 'Ann/other' }), 'lacking', 'the file is for another app')
+    state.files = 2
+    assert.equal(await send({}), 'lacking')
+    state.files = 1
+    state.path = 'src/check.ts'
+    assert.equal(await send({}), 'lacking')
+    assert.equal(await send({}, { by: 'jon' }), 'skipped')
+    state.path = fileOf(APP.repository)
+    state.status = 'removed'
+    assert.equal(await send({}), 'ready')
+})
