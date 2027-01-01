@@ -1,4 +1,105 @@
 {
     "apps": [],
-    "pieces": []
+    "pieces": [
+        {
+            "name": "TradersPost widgets",
+            "says": "Your accounts, a chart and your results in 16 pieces, each where you want it",
+            "repository": "TradersPost/traderspost-app-kit",
+            "commit": "ddfc710dacbb4688a4b769327235d9eefecefaca",
+            "kind": "widget",
+            "added": "2027-01-01",
+            "updated": "2027-01-01",
+            "isReviewed": true,
+            "category": "Portfolio",
+            "tags": [
+                "positions",
+                "chart",
+                "analytics",
+                "calendar",
+                "accounts"
+            ],
+            "about": "The parts of the App Kit as widgets, each to put where you want it.\n\nYour account: Balance, Position, Positions, Open orders and Past orders.\n\nAll your accounts: All accounts and Accounts.\n\nThe market: Chart and Quotes.\n\nHow you traded: P&L calendar, P&L curve, Results, Every number, Best hours, P&L by symbol and Closed trades.\n\nThey only look, and place no orders. Change one as you like: each is a few lines.",
+            "screenshots": [
+                "docs/widgets.png",
+                "docs/widgets-results.png"
+            ],
+            "stars": 0,
+            "canTrade": true,
+            "pieces": [
+                {
+                    "kind": "widgets",
+                    "name": "Accounts"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "All accounts"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Every number"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Balance"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Best hours"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "P&L by symbol"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Chart"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Closed trades"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Open orders"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Past orders"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "P&L calendar"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "P&L curve"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Position"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Positions"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Quotes"
+                },
+                {
+                    "kind": "widgets",
+                    "name": "Results"
+                }
+            ],
+            "needs": [
+                "symbol",
+                "prices",
+                "account",
+                "history",
+                "accounts",
+                "results",
+                "chart"
+            ]
+        }
+    ]
 }
