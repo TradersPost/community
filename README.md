@@ -85,6 +85,7 @@ The maker of an app is responsible for it, not TradersPost. Being on this list i
 ## For those who review
 
 - The check puts `ready to review` on what waits for you, with what to look at and a link to the changes
+- The list says whether an app can place orders. The check reads that from its code
 - Merging puts it on the list. To say no, write why and close it
 - To take an app off at once, delete its file on `main`
 

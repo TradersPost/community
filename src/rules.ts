@@ -1,4 +1,5 @@
 // What an app needs to be on the list, and what in an update a person has to look at. It reads files, and never runs anything of an app.
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -280,4 +281,28 @@ function parsed(text: string): { scripts?: object; packages?: object; listing?: 
     } catch {
         return undefined
     }
+}
+
+/** Asks for the right to trade, or sends an order with the App Kit, an SDK or the API. */
+const TRADES = /tradeScopes|write:trading|Write_?Trading|@traderspost\/(?:[\w-]+\/)?orders['"]|orders?\s*(?:\(\))?\s*(?:\.|->|::)\s*(?:create|place|submit|send)\b|(?:create|place|submit|send)_?orders?\b|connection-accounts\/[^'"`\s]+\/orders|signals?\s*(?:\.|->|::)\s*(?:create|send)\b/i
+const CODE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|php|java|kt|cs|swift)$/
+const NOT_THE_APP = /^(?:node_modules|vendor|dist|build|target|mocks?|tests?|e2e|docs|ios|android|\..+)$|\.(?:test|spec)\./
+
+/**
+ * Whether an app can place orders, from its code. People see it before they get the app. It is a sieve and no proof: what holds is the sign-in, where they see
+ * what the app may do.
+ */
+export function canTrade(folder: string): boolean {
+    let left = 2_000
+    const look = (at: string): boolean =>
+        readdirSync(at, { withFileTypes: true }).some(one => {
+            if (NOT_THE_APP.test(one.name) || left-- <= 0) {
+                return false
+            }
+            const path = join(at, one.name)
+
+            return one.isDirectory() ? look(path) : one.isFile() && CODE.test(one.name) && statSync(path).size < 1_000_000 && TRADES.test(readFileSync(path, 'utf8'))
+        })
+
+    return look(folder)
 }

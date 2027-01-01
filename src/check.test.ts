@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { type Api, check, checkAll, list, type Look, type Pull } from './check.ts'
-import { type App, fileOf, fileRules, type Git, pageRules, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type App, canTrade, fileOf, fileRules, type Git, pageRules, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'community-'))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -223,4 +223,14 @@ test('each pull request is answered once, and one that fails does not stop the o
     await checkAll(api, git)
     assert.equal(asked, 4, 'the second one is tried again')
     assert.deepEqual(Object.values(statuses).map(({ length }) => length), [1, 0, 1])
+})
+
+test('an app that only looks is told from one that trades', () => {
+    const folder = mkdtempSync(join(root, 'trades-'))
+    mkdirSync(join(folder, 'mock'))
+    writeFileSync(join(folder, 'mock/start.ts'), 'client.orders.create()')
+    writeFileSync(join(folder, 'app.ts'), 'client.orders.list(account)')
+    assert.equal(canTrade(folder), false)
+    writeFileSync(join(folder, 'app.ts'), 'client.orders.create(account, order)')
+    assert.equal(canTrade(folder), true)
 })
