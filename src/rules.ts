@@ -1,13 +1,19 @@
-// What an app needs to be on the list, and what in an update a person has to look at. It reads files, and never runs anything of an app.
+// What an app, an indicator, a strategy or a widget needs to be on the list, and what in an update a person has to look at. It reads files, and never runs anything of an app.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+
+/** What can be on the list. One without a kind is an app. */
+export const KINDS = ['app', 'indicator', 'strategy', 'widget'] as const
+export type Kind = (typeof KINDS)[number]
 
 export interface App {
     repository: string
     commit: string
     name: string
     says: string
+    /** Missing for an app. */
+    kind?: Kind
 }
 
 export const CATEGORIES = ['Charts', 'Trading', 'Portfolio', 'Analysis', 'Strategies', 'Options', 'Alerts', 'Other']
@@ -62,9 +68,13 @@ export const isOurs = (repository: string): boolean => isSame(ownerOf(repository
 export const fileOf = (repository: string): string => `apps/${repository.toLowerCase()}.json`
 
 export function readApp(value: unknown): App | undefined {
-    const { repository, commit, name, says } = (value ?? {}) as Record<string, unknown>
+    const { repository, commit, name, says, kind = 'app' } = (value ?? {}) as Record<string, unknown>
+    const known = KINDS.find(one => one === kind)
+    if (known === undefined || !isRepository(repository) || !isCommit(commit) || typeof name !== 'string' || typeof says !== 'string') {
+        return undefined
+    }
 
-    return isRepository(repository) && isCommit(commit) && typeof name === 'string' && typeof says === 'string' ? { name, says, repository, commit } : undefined
+    return { name, says, repository, commit, ...(known !== 'app' && { kind: known }) }
 }
 
 const PROMISES = /guarantee|risk[- ]?free|no[- ]risk|get rich|can(?:no|')t lose|never lose|win[- ]?rate|sure (?:profit|win)|easy money|always (?:wins?|profit)|\d\s*(?:%|percent|x\b)/i
@@ -124,7 +134,7 @@ const FROM = /^https:\/\/(?:registry\.npmjs\.org\/|github\.com\/TradersPost\/)/
 const MANIFESTS = /(?:^|\/)(?:package\.json|composer\.json|go\.mod|Cargo\.toml|Gemfile|pyproject\.toml|requirements\.txt|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|[^/]+\.csproj)$/
 
 /** Looks at the files of a commit, which are also in the folder. */
-export async function fileRules(folder: string, commit: string, git: Git): Promise<Rule[]> {
+export async function fileRules(folder: string, commit: string, git: Git, kind: Kind = 'app'): Promise<Rule[]> {
     const files = (await git('ls-tree', '-r', '-z', '--long', commit))
         .split('\0')
         .filter(Boolean)
@@ -159,11 +169,120 @@ export async function fileRules(folder: string, commit: string, git: Git): Promi
         ...first,
         ...pageRules(readPage(await read('traderspost.json')), path => files.find(one => one.path === path)?.size),
         { title: 'No keys or passwords in it', isMet: keys.length === 0, says: keys.length === 0 ? undefined : `Look at ${some(keys)}.` },
+        ...(kind === 'app' ? [] : pieceRules(piecesAt(folder), kind)),
+    ].concat(kind !== 'app' ? [] : [
         { title: 'Its traderspost.json says how to start it', isMet: parts.some(({ start }) => isWords(start)) },
         { title: 'It can be tried with demo data', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the apps of TradersPost have, and a demo command in its traderspost.json.' },
         { title: 'Made with the App Kit or an SDK of TradersPost', isMet: manifests.some(text => /traderspost/i.test(text.replace(/"(?:name|description)"\s*:\s*"[^"]*"/g, ''))) },
         { title: 'Its packages come from the usual places', isMet: strange.length === 0, says: strange.length === 0 ? undefined : `Look at ${some(strange)}.` },
+    ])
+}
+
+/** Where each kind is in a repository, one file for each. An app that has a library reads the same folders. */
+export const FOLDERS = { indicators: 'indicator', strategies: 'strategy', widgets: 'widget' } as const
+export type Folder = keyof typeof FOLDERS
+export const endOf = (folder: string): string => (folder === 'widgets' ? '.tsx' : '.ts')
+
+/** An indicator, a strategy or a widget. */
+export interface Piece {
+    /** Such as `indicators/trend.ts`. */
+    path: string
+    folder: Folder
+    /** The name of its file, without the end. */
+    id: string
+    name: string
+    text: string
+}
+
+const isFileOf = (folder: string, file: string) => /^[a-z0-9][\w-]{0,59}\.tsx?$/i.test(file) && file.slice(file.indexOf('.')) === endOf(folder)
+/** The name that it gives itself. Nothing of it runs for that. */
+export const nameIn = (text: string): string | undefined => /\bname:\s*(['"`])((?:(?!\1)[^\\\n])+)\1/.exec(text)?.[2]
+
+/** What a folder has of them. A link is not followed. */
+export function piecesAt(folder: string): Piece[] {
+    return (Object.keys(FOLDERS) as Folder[]).flatMap(one => {
+        try {
+            return readdirSync(join(folder, one), { withFileTypes: true })
+                .filter(file => file.isFile() && isFileOf(one, file.name))
+                .map(({ name: file }) => {
+                    const text = readFileSync(join(folder, one, file), 'utf8')
+                    const id = file.slice(0, file.indexOf('.'))
+
+                    return { path: `${one}/${file}`, folder: one, id, name: nameIn(text) ?? id, text }
+                })
+                .sort((a, b) => a.id.localeCompare(b.id))
+        } catch {
+            return []
+        }
+    })
+}
+
+/** The files beside it that a piece imports, such as `indicators/trend.ts`. */
+export const usesOf = ({ folder, text }: Pick<Piece, 'folder' | 'text'>): string[] =>
+    importsIn(text).from.flatMap(from => (from.startsWith('.') ? [join(folder, from).replaceAll('\\', '/')] : []))
+
+/** Every `import` has to be one that can be read. `isPlain` is false for any other way to bring code in. */
+function importsIn(text: string): { from: string[]; isPlain: boolean } {
+    const code = codeOf(text)
+    const imports = [...code.matchAll(/\bimport\s+(?:(type\s)?[^'"`;()]*?\bfrom\s*)?(['"])([^'"\n]+)\2/g)]
+    const exports = [...code.matchAll(/\bexport\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*(['"])([^'"\n]+)\1/g)]
+
+    return { from: [...imports.map(one => one[3] ?? ''), ...exports.map(one => one[2] ?? '')], isPlain: (code.match(/\bimport\b/g) ?? []).length === imports.length && !/\bfrom\s*\/[*/]|\brequire\b/.test(code) }
+}
+
+/** Without the lines that are only a comment. One that could end a text or another comment stays. */
+const codeOf = (text: string) =>
+    text
+        .split('\n')
+        .filter(line => !/^\s*\/\//.test(line) || /`|\$\{|\*\//.test(line))
+        .join('\n')
+
+/** Words with which a piece could reach out of itself: the network, the page around it, what is stored, or code that is made while it runs. */
+const REACHES = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|globalThis|window|self|document|navigator|location|parent|opener|localStorage|sessionStorage|indexedDB|caches|cookie|postMessage|Worker|SharedWorker|eval|Function|constructor|__proto__|prototype|Reflect|Proxy|process|Deno|Bun|Buffer|atob|fromCharCode|WebAssembly)\b|\\[ux]/
+/** What draws something from elsewhere, or something that is not of React. */
+const DRAWS = /https?:|wss?:|['"`]\/\/|\burl\(|data:|javascript:|\b(?:src|srcSet|href|srcDoc|action|formAction|poster|dangerouslySetInnerHTML|innerHTML|outerHTML|ref)\b\s*[=:]|<(?:script|style|iframe|img|image|link|form|object|embed|video|audio|svg:\w+|base|meta)\b/i
+const ENGINE = ['@traderspost/engine', '@traderspost/engine/indicators']
+const PARTS = ['react', '@traderspost/react', '@traderspost/accounts', '@traderspost/accounts/text', ...ENGINE]
+/** The types of a widget, which each library has. */
+export const WIDGET_TYPES = 'widget.ts'
+
+/** What an indicator, a strategy or a widget needs. They come into the library of a person by themselves, so they are looked at more closely than an app. */
+export function pieceRules(pieces: Piece[], kind: Kind): Rule[] {
+    const paths = pieces.map(({ path }) => path)
+    const wrong = (is: (piece: Piece) => boolean) => pieces.filter(is).map(({ path }) => path)
+    const rule = (title: string, bad: string[], says = ''): Rule => ({ title, isMet: bad.length === 0, says: bad.length === 0 ? undefined : `${says}Look at ${some(bad)}.` })
+    const isFine = ({ folder, text }: Piece) => {
+        const { from, isPlain } = importsIn(text)
+        const given = folder === 'widgets' ? PARTS : ENGINE
+
+        return isPlain && from.every(one => (one.startsWith('.') ? [...paths, WIDGET_TYPES].includes(join(folder, one).replaceAll('\\', '/')) : given.includes(one)))
+    }
+
+    return [
+        { title: `At least one ${kind}`, isMet: pieces.some(({ folder }) => FOLDERS[folder] === kind), says: `Put it in the folder ${Object.entries(FOLDERS).find(([, one]) => one === kind)?.[0]}, in a file of its own.` },
+        { title: 'At most 20 files, each of less than 100 kB', isMet: pieces.length <= 20 && pieces.every(({ text }) => text.length < 100_000) },
+        rule('Each has a name of its own, and an `export default`', wrong(({ text }) => nameIn(text) === undefined || !/^export default\b/m.test(text))),
+        rule('No promise of profit in its code either', wrong(({ name, text }) => PROMISES.test(name) || /guarantee|risk[- ]free|no[- ]risk|never lose|easy money|win[- ]?rate\s*(?:of|:)?\s*\d/i.test(text))),
+        rule('It imports only the App Kit and its own files', wrong(piece => !isFine(piece)), `An indicator and a strategy have ${ENGINE.join(' and ')}, and a widget also ${PARTS.filter(one => !ENGINE.includes(one)).join(', ')}. `),
+        rule(
+            'It only calculates and shows: no network, nothing stored, and nothing of the page around it',
+            pieces.flatMap(({ path, folder, text }) => {
+                const found = REACHES.exec(codeOf(text)) ?? (folder === 'widgets' ? DRAWS.exec(codeOf(text)) : null)
+
+                return found === null ? [] : [`${path} (${found[0]})`]
+            }),
+        ),
+        rule('A widget places no orders', wrong(({ folder, text }) => folder === 'widgets' && TRADES.test(text))),
     ]
+}
+
+/** What the widgets of a set ask for, from `needs` in their code. They get nothing else. */
+export const NEEDS = ['symbol', 'prices', 'account'] as const
+export type Need = (typeof NEEDS)[number]
+export const needsOf = (pieces: Pick<Piece, 'folder' | 'text'>[]): Need[] => {
+    const all = pieces.flatMap(({ folder, text }) => (folder === 'widgets' ? (/\bneeds:\s*\[([^\]]*)\]/.exec(text)?.[1]?.match(/\w+/g) ?? []) : []))
+
+    return NEEDS.filter(need => all.includes(need))
 }
 
 const isWords = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(one => typeof one === 'string')
@@ -207,7 +326,7 @@ const LONG_LINE = 3_000
  * What in the newer commit a person has to look at, compared with the one that a person looked at last. Empty when an update can go through by itself.
  * It is a sieve and no proof: it finds what usually comes with a bad update.
  */
-export async function risks(before: string, now: string, git: Git): Promise<string[]> {
+export async function risks(before: string, now: string, git: Git, kind: Kind = 'app'): Promise<string[]> {
     const lines = async (...args: string[]) => (await git(...args)).split('\n').filter(Boolean)
     const show = (commit: string, path: string) => git('show', `${commit}:${path}`).catch(() => '')
     const changed = (await git('diff', '--no-renames', '--name-only', '-z', before, now)).split('\0').filter(Boolean)
@@ -271,6 +390,10 @@ export async function risks(before: string, now: string, git: Git): Promise<stri
     }
     add('It has files that a person cannot read', unreadable)
     add('The part that places orders changed', ordering)
+    // Also in a set that calls itself an indicator: people get all that is in it.
+    if (kind !== 'app' && (await lines('ls-tree', '--name-only', now, 'strategies/')).length > 0) {
+        add('When it buys and sells changed', changed.filter(path => is(path)(/^(?:strategies|indicators)\/[^/]+\.ts$/)))
+    }
 
     return found
 }

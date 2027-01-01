@@ -1,6 +1,6 @@
 # Community apps for TradersPost
 
-Trading apps that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each app stays in the repository of its maker. Here is only the list.
+Trading apps, indicators, strategies and widgets that people made with the [App Kit](https://github.com/TradersPost/traderspost-app-kit) and the SDKs of TradersPost, and share with everybody. Each one stays in the repository of its maker. Here is only the list.
 
 ## Send in your app
 
@@ -14,6 +14,8 @@ Open a pull request with one new file, `apps/<owner>/<repository>.json`, with it
     "commit": "the full id of the commit, 40 letters and numbers"
 }
 ```
+
+For an indicator, a strategy or a widget, the same file says what it is, as `"kind": "indicator"`. See [below](#indicators-strategies-and-widgets).
 
 ### The page of your app
 
@@ -60,6 +62,42 @@ A check answers in the pull request, usually within half an hour, and says what 
 - Apps that place an order without the person knowing
 - Apps that send data to places the person does not expect
 
+## Indicators, strategies and widgets
+
+The `kind` in the file is `indicator`, `strategy` or `widget`. Without one it is an app. A repository can hold several of them, and people get them all together:
+
+```
+README.md
+LICENSE
+traderspost.json         only its "listing", as for an app
+indicators/trend.ts      export default defineIndicator({ … })
+strategies/above.ts      export default defineStrategy({ … })
+widgets/clock.tsx        export default defineWidget({ … })
+```
+
+```json
+{
+    "kind": "strategy",
+    "name": "Above the trend",
+    "says": "Is long while the price is above its average",
+    "repository": "ann/above-the-trend",
+    "commit": "the full id of the commit, 40 letters and numbers"
+}
+```
+
+Call a set that has strategies a `strategy`. People can change what they get, and run a strategy on past prices or in accounts of their own.
+
+They need no program to start and no demo. In place of that, each file
+
+- has a `name` of its own, an `export default`, and one piece in it
+- imports only `@traderspost/engine` and files beside it. A widget also imports `react`, `@traderspost/react`, `@traderspost/accounts` and the types in `../widget.ts`
+- only calculates and shows: no network, nothing stored, no links or pictures from elsewhere, and nothing of the page around it. So words such as `fetch`, `window` and `document` are not in its code. A comment on a line of its own may have them
+- is less than 100 kB, and there are at most 20
+
+A widget says what it needs, and gets nothing else: `needs: ['symbol', 'prices', 'account']`. It places no orders.
+
+A strategy follows its own rules on prices. One that follows the trades of somebody else does not get on the list. And none of them names a win rate or a return: a test on past prices is simulated.
+
 ## Updates
 
 Change the `commit` in the file of your app, in a new pull request. People get exactly that commit, and never one that is not here.
@@ -70,7 +108,8 @@ Change the `commit` in the file of your app, in a new pull request. People get e
 - other packages, or other commands to start it
 - the part that places orders
 - code or files that a person cannot read
-- its name, its sentence, or the texts and pictures of its page
+- its name, its sentence, its kind, or the texts and pictures of its page
+- when a strategy buys and sells
 
 This finds what usually comes with a bad update. It does not prove that an update is good.
 
@@ -91,4 +130,4 @@ The maker of an app is responsible for it, not TradersPost. Being on this list i
 
 The apps of TradersPost itself are in `official.json`, in the order of the menu, each at one commit. Only people of TradersPost change it.
 
-The list is `apps.json` on the branch `list`, made from the files here. Do not change it by hand. The check is in `src`. It reads apps and never runs them. Try a change of it with `node --test`.
+The list is `apps.json` on the branch `list`, made from the files here. Apps are in `apps`, and all other kinds in `pieces`, so that a program that knows only apps does not show them. Do not change it by hand. The check is in `src`. It reads apps and never runs them. Try a change of it with `node --test`.
