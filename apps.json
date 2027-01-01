@@ -2,11 +2,11 @@
     "apps": [],
     "pieces": [
         {
-            "name": "TradersPost widgets",
+            "name": "TradersPost components",
             "says": "Accounts, charts, backtests and order buttons in 30 pieces, each where you want it",
             "repository": "TradersPost/traderspost-app-kit",
-            "commit": "72cc7056a4876b2a3bc0c03e4c8138990ac84597",
-            "kind": "widget",
+            "commit": "48791dd4cca9fa4724a596f3e74cce81de54244a",
+            "kind": "component",
             "added": "2027-01-01",
             "updated": "2027-01-01",
             "isReviewed": true,
@@ -18,134 +18,134 @@
                 "orders",
                 "backtest"
             ],
-            "about": "The parts of the App Kit as widgets, each to put where you want it.\n\nYour account: Balance, Position, Positions, Open orders, Past orders and Fill alerts.\n\nAll your accounts: All accounts and Accounts.\n\nThe market: Chart, Charts and Quotes.\n\nHow you traded: P&L calendar, P&L curve, Results, Every number, Best hours, P&L by symbol and Closed trades.\n\nTry a strategy on past prices: Setup, Results, Performance, Months, Trades, All numbers, Luck and Better inputs. They show the same test, and its results are simulated.\n\nTrade: Order form, One-tap trading, Close and cancel and Option chain. The others place no orders.\n\nChange one as you like: each is a few lines.",
+            "about": "The parts of the App Kit as components, each to put where you want it.\n\nYour account: Balance, Position, Positions, Open orders, Past orders and Fill alerts.\n\nAll your accounts: All accounts and Accounts.\n\nThe market: Chart, Charts and Quotes.\n\nHow you traded: P&L calendar, P&L curve, Results, Every number, Best hours, P&L by symbol and Closed trades.\n\nTry a strategy on past prices: Setup, Results, Performance, Months, Trades, All numbers, Luck and Better inputs. They show the same test, and its results are simulated.\n\nTrade: Order form, One-tap trading, Close and cancel and Option chain. The others place no orders.\n\nChange one as you like: each is a few lines.",
             "screenshots": [
-                "docs/widgets.png",
-                "docs/widgets-results.png",
-                "docs/widgets-trading.png",
-                "docs/widgets-backtest.png"
+                "docs/components.png",
+                "docs/components-results.png",
+                "docs/components-trading.png",
+                "docs/components-backtest.png"
             ],
             "stars": 0,
             "canTrade": true,
             "pieces": [
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Accounts"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "All accounts"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Every number"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Balance"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Best hours"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "P&L by symbol"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Chart"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Charts"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Close and cancel"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Closed trades"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Fill alerts"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "One-tap trading"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Open orders"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Option chain"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Order form"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Past orders"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "P&L calendar"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "P&L curve"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Position"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Positions"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Quotes"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Results"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: better inputs"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: luck"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: months"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: all numbers"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: performance"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: results"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: setup"
                 },
                 {
-                    "kind": "widgets",
+                    "kind": "components",
                     "name": "Test: trades"
                 }
             ],
