@@ -5,7 +5,7 @@
             "name": "TradersPost components",
             "says": "Accounts, charts, backtests and order buttons in 30 pieces, each where you want it",
             "repository": "TradersPost/traderspost-app-kit",
-            "commit": "48791dd4cca9fa4724a596f3e74cce81de54244a",
+            "commit": "8b2c05eb087e1414745c28e94ef76e26a6b0b2e3",
             "kind": "component",
             "added": "2027-01-01",
             "updated": "2027-01-01",
@@ -34,7 +34,10 @@
                     "name": "Accounts",
                     "needs": [
                         "accounts"
-                    ]
+                    ],
+                    "says": "Each of your accounts with its balance and its profit",
+                    "category": "Portfolio",
+                    "picture": "docs/components/accounts.png"
                 },
                 {
                     "kind": "components",
@@ -42,7 +45,10 @@
                     "name": "All accounts",
                     "needs": [
                         "accounts"
-                    ]
+                    ],
+                    "says": "The sum of all your accounts, live and paper apart",
+                    "category": "Portfolio",
+                    "picture": "docs/components/totals.png"
                 },
                 {
                     "kind": "components",
@@ -50,7 +56,10 @@
                     "name": "Every number",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "Every number about how you traded, in one list",
+                    "category": "Analysis",
+                    "picture": "docs/components/metric-list.png"
                 },
                 {
                     "kind": "components",
@@ -58,7 +67,10 @@
                     "name": "Balance",
                     "needs": [
                         "account"
-                    ]
+                    ],
+                    "says": "Balance, buying power and the profit of today in one line",
+                    "category": "Portfolio",
+                    "picture": "docs/components/balance.png"
                 },
                 {
                     "kind": "components",
@@ -66,7 +78,10 @@
                     "name": "Best hours",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "At which hours of the day you made and lost money",
+                    "category": "Analysis",
+                    "picture": "docs/components/hour-bars.png"
                 },
                 {
                     "kind": "components",
@@ -74,7 +89,10 @@
                     "name": "P&L by symbol",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "What each symbol made or lost for you",
+                    "category": "Analysis",
+                    "picture": "docs/components/breakdown-bars.png"
                 },
                 {
                     "kind": "components",
@@ -83,7 +101,10 @@
                     "needs": [
                         "symbol",
                         "chart"
-                    ]
+                    ],
+                    "says": "A chart with your own trades on it and a hundred indicators",
+                    "category": "Charts",
+                    "picture": "docs/components/chart.png"
                 },
                 {
                     "kind": "components",
@@ -92,7 +113,10 @@
                     "needs": [
                         "symbol",
                         "grid"
-                    ]
+                    ],
+                    "says": "Several charts side by side that can move together",
+                    "category": "Charts",
+                    "picture": "docs/components/chart-grid.png"
                 },
                 {
                     "kind": "components",
@@ -101,7 +125,10 @@
                     "needs": [
                         "symbol",
                         "orders"
-                    ]
+                    ],
+                    "says": "Your positions and waiting orders, each with a button to get out",
+                    "category": "Trading",
+                    "picture": "docs/components/positions.png"
                 },
                 {
                     "kind": "components",
@@ -109,7 +136,10 @@
                     "name": "Closed trades",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "Each trade you closed, with what it made",
+                    "category": "Analysis",
+                    "picture": "docs/components/results-table.png"
                 },
                 {
                     "kind": "components",
@@ -118,7 +148,10 @@
                     "needs": [
                         "symbol",
                         "signals"
-                    ]
+                    ],
+                    "says": "Tells you when an order fills, as long as it is open",
+                    "category": "Alerts",
+                    "picture": "docs/components/signals.png"
                 },
                 {
                     "kind": "components",
@@ -127,7 +160,10 @@
                     "needs": [
                         "symbol",
                         "orders"
-                    ]
+                    ],
+                    "says": "Buy and sell with one tap, after you turn it on",
+                    "category": "Trading",
+                    "picture": "docs/components/tap-buttons.png"
                 },
                 {
                     "kind": "components",
@@ -136,7 +172,10 @@
                     "needs": [
                         "symbol",
                         "account"
-                    ]
+                    ],
+                    "says": "The orders that still wait, only to look at",
+                    "category": "Portfolio",
+                    "picture": "docs/components/open-orders.png"
                 },
                 {
                     "kind": "components",
@@ -146,7 +185,10 @@
                         "symbol",
                         "orders",
                         "sdk"
-                    ]
+                    ],
+                    "says": "Calls and puts by strike and date, and a press fills in the order",
+                    "category": "Options",
+                    "picture": "docs/components/option-chain.png"
                 },
                 {
                     "kind": "components",
@@ -155,7 +197,10 @@
                     "needs": [
                         "symbol",
                         "orders"
-                    ]
+                    ],
+                    "says": "Buy or sell, with a review before each order goes out",
+                    "category": "Trading",
+                    "picture": "docs/components/order-form.png"
                 },
                 {
                     "kind": "components",
@@ -164,7 +209,10 @@
                     "needs": [
                         "symbol",
                         "history"
-                    ]
+                    ],
+                    "says": "The orders that are done, with their prices",
+                    "category": "Portfolio",
+                    "picture": "docs/components/past-orders.png"
                 },
                 {
                     "kind": "components",
@@ -172,7 +220,10 @@
                     "name": "P&L calendar",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "What you made or lost on each day of the month",
+                    "category": "Analysis",
+                    "picture": "docs/components/pnl-calendar.png"
                 },
                 {
                     "kind": "components",
@@ -180,7 +231,10 @@
                     "name": "P&L curve",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "How your profit went up and down over time",
+                    "category": "Analysis",
+                    "picture": "docs/components/pnl-curve.png"
                 },
                 {
                     "kind": "components",
@@ -189,7 +243,10 @@
                     "needs": [
                         "symbol",
                         "account"
-                    ]
+                    ],
+                    "says": "What you hold of the symbol you look at, and its profit",
+                    "category": "Portfolio",
+                    "picture": "docs/components/position-card.png"
                 },
                 {
                     "kind": "components",
@@ -198,7 +255,10 @@
                     "needs": [
                         "symbol",
                         "account"
-                    ]
+                    ],
+                    "says": "All you hold in an account, with the profit of each",
+                    "category": "Portfolio",
+                    "picture": "docs/components/positions.png"
                 },
                 {
                     "kind": "components",
@@ -208,7 +268,10 @@
                         "symbol",
                         "prices",
                         "account"
-                    ]
+                    ],
+                    "says": "The symbols you keep an eye on, with their prices",
+                    "category": "Charts",
+                    "picture": "docs/components/watchlist.png"
                 },
                 {
                     "kind": "components",
@@ -216,7 +279,10 @@
                     "name": "Results",
                     "needs": [
                         "results"
-                    ]
+                    ],
+                    "says": "Your profit, trades won and lost, and averages at a glance",
+                    "category": "Analysis",
+                    "picture": "docs/components/result-totals.png"
                 },
                 {
                     "kind": "components",
@@ -224,7 +290,10 @@
                     "name": "Test: better inputs",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "Looks for better inputs, and tries them on prices not seen before",
+                    "category": "Strategies",
+                    "picture": "docs/components/study.png"
                 },
                 {
                     "kind": "components",
@@ -232,7 +301,10 @@
                     "name": "Test: luck",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "How differently the same simulated trades could have come out",
+                    "category": "Strategies",
+                    "picture": "docs/components/luck-chart.png"
                 },
                 {
                     "kind": "components",
@@ -240,7 +312,10 @@
                     "name": "Test: months",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "What each month of a simulated test made or lost",
+                    "category": "Strategies",
+                    "picture": "docs/components/month-table.png"
                 },
                 {
                     "kind": "components",
@@ -248,7 +323,10 @@
                     "name": "Test: all numbers",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "Every number of a simulated test, long and short apart",
+                    "category": "Strategies",
+                    "picture": "docs/components/measure-tables.png"
                 },
                 {
                     "kind": "components",
@@ -256,7 +334,10 @@
                     "name": "Test: performance",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "How the money of a simulated test went, beside just holding",
+                    "category": "Strategies",
+                    "picture": "docs/components/performance-chart.png"
                 },
                 {
                     "kind": "components",
@@ -264,7 +345,10 @@
                     "name": "Test: results",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "The sums of a simulated test at a glance",
+                    "category": "Strategies",
+                    "picture": "docs/components/result-totals.png"
                 },
                 {
                     "kind": "components",
@@ -274,7 +358,10 @@
                         "symbol",
                         "account",
                         "test"
-                    ]
+                    ],
+                    "says": "Choose a strategy, a symbol and dates to test on past prices",
+                    "category": "Strategies",
+                    "picture": "docs/components/test-fields.png"
                 },
                 {
                     "kind": "components",
@@ -282,7 +369,10 @@
                     "name": "Test: trades",
                     "needs": [
                         "test"
-                    ]
+                    ],
+                    "says": "Each trade that a simulated test made",
+                    "category": "Strategies",
+                    "picture": "docs/components/results-table.png"
                 }
             ],
             "needs": [
