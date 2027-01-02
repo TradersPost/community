@@ -280,7 +280,7 @@ const REACHES = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|impo
 const DRAWS = /https?:|wss?:|['"`]\/\/|\burl\(|data:|javascript:|\b(?:src|srcSet|href|srcDoc|action|formAction|poster|dangerouslySetInnerHTML|innerHTML|outerHTML|ref)\b\s*[=:]|<(?:script|style|iframe|img|image|link|form|object|embed|video|audio|svg:\w+|base|meta)\b/i
 const ENGINE = ['@traderspost/engine', '@traderspost/engine/indicators']
 /** What a component can use: React, and every package of the App Kit. */
-const PARTS = ['react', '@traderspost/react', '@traderspost/accounts', '@traderspost/orders', '@traderspost/chart', '@traderspost/analytics', '@traderspost/runner', '@traderspost/sdk', ...ENGINE]
+const PARTS = ['react', '@traderspost/react', '@traderspost/ui', '@traderspost/accounts', '@traderspost/orders', '@traderspost/chart', '@traderspost/analytics', '@traderspost/runner', '@traderspost/sdk', ...ENGINE]
 const isPart = (from: string) => PARTS.includes(from) || PARTS.some(one => one.startsWith('@') && from.startsWith(`${one}/`) && !from.includes('..'))
 /** The types of a component, which each library has. */
 export const COMPONENT_TYPES = 'component.ts'
