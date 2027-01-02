@@ -5,7 +5,7 @@
             "name": "Chart",
             "says": "Trade from a live chart",
             "repository": "TradersPost/traderspost-chart-app",
-            "commit": "ad216eb0ea9a1e3c4bc42cf25374a9755e332215"
+            "commit": "a35469863c15db7304400852fc5babdc33a54b41"
         },
         {
             "id": "portfolio",
