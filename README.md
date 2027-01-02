@@ -64,7 +64,7 @@ A check answers in the pull request, usually within half an hour, and says what 
 
 ## Indicators, strategies and components
 
-The `kind` in the file is `indicator`, `strategy` or `component`. Without one it is an app. A repository can hold several of them, and people get them all together:
+The `kind` in the file is `indicator`, `strategy` or `component`. Without one it is an app. A repository can hold several of them. Each is on the list by itself, and people get only those they want, with what those need:
 
 ```
 README.md
@@ -86,6 +86,25 @@ components/clock.tsx     export default defineComponent({ … })
 ```
 
 Call a set that has strategies a `strategy`. People can change what they get, and run a strategy on past prices or in accounts of their own.
+
+With more than one, say in the `listing` of `traderspost.json` what each is, by its place. All three are optional, and without them it has the words of the whole set:
+
+```json
+{
+    "listing": {
+        "category": "Strategies",
+        "pieces": {
+            "components/clock": {
+                "says": "The time in New York, and whether the market is open",
+                "category": "Other",
+                "picture": "docs/clock.png"
+            }
+        }
+    }
+}
+```
+
+`says` has 10 to 90 letters, and a picture is a PNG, JPG or WebP of less than 1 MB.
 
 They need no program to start and no demo. In place of that, each file
 

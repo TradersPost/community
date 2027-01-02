@@ -48,6 +48,38 @@ export function pageRules({ category, tags, about, screenshots }: Page, sizeOf: 
     ]
 }
 
+/** What people see of one indicator, strategy or component before they get it. */
+export interface PieceWords {
+    says?: string
+    category?: string
+    /** A path in the repository. */
+    picture?: string
+}
+
+/** `pieces` in that `listing`, by the place of each, such as `components/clock`. Without words for one, it is shown with those of its set. */
+export function readPieces(text: string): Record<string, PieceWords> {
+    const { pieces } = (parsed(text)?.listing ?? {}) as Record<string, unknown>
+    const textsOf = (value: unknown) => Object.fromEntries(['says', 'category', 'picture'].flatMap(name => (typeof (value as any)?.[name] === 'string' ? [[name, (value as any)[name]]] : [])))
+
+    return Object.fromEntries(Object.entries(pieces ?? {}).map(([place, value]) => [place, textsOf(value)]))
+}
+
+/** `places` are those that are there. */
+export function pieceWordRules(words: Record<string, PieceWords>, places: string[], sizeOf: (path: string) => number | undefined): Rule[] {
+    const rule = (title: string, isWrong: (words: PieceWords, place: string) => boolean): Rule => {
+        const wrong = Object.entries(words).filter(([place, one]) => isWrong(one, place)).map(([place]) => place)
+
+        return { title, isMet: wrong.length === 0, says: wrong.length === 0 ? undefined : `Look at ${some(wrong)} in "pieces" of "listing" in its traderspost.json.` }
+    }
+
+    return [
+        rule('Words only for what is there', (_, place) => !places.includes(place)),
+        rule('For each at most one sentence of 10 to 90 letters, without a link or a promise', ({ says }) => says !== undefined && !(isSentence(says) && !PROMISES.test(says))),
+        rule(`For each a category that is one of ${CATEGORIES.join(', ')}`, ({ category }) => category !== undefined && !CATEGORIES.includes(category)),
+        rule('For each at most one picture, as PNG, JPG or WebP of less than 1 MB', ({ picture }) => picture !== undefined && !(PICTURE.test(picture) && (sizeOf(picture) ?? Infinity) < 1_000_000)),
+    ]
+}
+
 /** One thing an app needs. `says` is what to do when it is not there. */
 export interface Rule {
     id?: string
@@ -79,12 +111,14 @@ export function readApp(value: unknown): App | undefined {
 
 const PROMISES = /guarantee|risk[- ]?free|no[- ]risk|get rich|can(?:no|')t lose|never lose|win[- ]?rate|sure (?:profit|win)|easy money|always (?:wins?|profit)|\d\s*(?:%|percent|x\b)/i
 
+const isSentence = (says: string): boolean => says.length >= 10 && says.length <= 90 && !/[\n<>`@]|https?:|www\./i.test(says)
+
 export function wordRules({ name, says, repository }: Pick<App, 'name' | 'says' | 'repository'>): Rule[] {
     const all = `${name} ${says}`
 
     return [
         { title: 'A name of 2 to 30 letters', isMet: /^[\p{L}\p{N}][\p{L}\p{N} .'&+-]{1,29}$/u.test(name) },
-        { title: 'One sentence of 10 to 90 letters that says what it does, without a link', isMet: says.length >= 10 && says.length <= 90 && !/[\n<>`@]|https?:|www\./i.test(says) },
+        { title: 'One sentence of 10 to 90 letters that says what it does, without a link', isMet: isSentence(says) },
         { title: 'No promise of profit, and no numbers about it', isMet: !PROMISES.test(all) },
         ...(isOurs(repository) ? [] : [{ title: 'It does not look as if TradersPost made it', isMet: !/traders\s*post|official/i.test(all) }]),
     ]
@@ -169,7 +203,7 @@ export async function fileRules(folder: string, commit: string, git: Git, kind: 
         ...first,
         ...pageRules(readPage(await read('traderspost.json')), path => files.find(one => one.path === path)?.size),
         { title: 'No keys or passwords in it', isMet: keys.length === 0, says: keys.length === 0 ? undefined : `Look at ${some(keys)}.` },
-        ...(kind === 'app' ? [] : pieceRules(piecesAt(folder), kind)),
+        ...(kind === 'app' ? [] : [...pieceRules(piecesAt(folder), kind), ...pieceWordRules(readPieces(await read('traderspost.json')), piecesAt(folder).map(placeOf), path => files.find(one => one.path === path)?.size)]),
     ].concat(kind !== 'app' ? [] : [
         { title: 'Its traderspost.json says how to start it', isMet: parts.some(({ start }) => isWords(start)) },
         { title: 'It can be tried with demo data', isMet: parts.some(({ demo }) => isWords(demo)), says: 'It needs a mock, as the apps of TradersPost have, and a demo command in its traderspost.json.' },
@@ -193,6 +227,9 @@ export interface Piece {
     name: string
     text: string
 }
+
+/** Its place without the end of the file, such as `indicators/trend`. */
+export const placeOf = ({ folder, id }: Pick<Piece, 'folder' | 'id'>): string => `${folder}/${id}`
 
 const isFileOf = (folder: string, file: string) => /^[a-z0-9][\w-]{0,59}\.tsx?$/i.test(file) && file.slice(file.indexOf('.')) === endOf(folder)
 /** The name that it gives itself. Nothing of it runs for that. */
@@ -359,7 +396,8 @@ export async function risks(before: string, now: string, git: Git, kind: Kind = 
     // A picture can say what the texts must not.
     const { icon, client } = (parsed(await show(now, 'traderspost.json')) ?? {}) as { icon?: unknown; client?: { folder?: unknown } }
     const expo = parsed(await show(now, join(String(client?.folder ?? '.'), 'app.json')))?.expo?.icon
-    const shown = [...readPage(await show(now, 'traderspost.json')).screenshots, icon, expo === undefined ? undefined : join(String(client?.folder ?? '.'), String(expo))].flatMap(path => (typeof path === 'string' ? [join(path)] : []))
+    const page = await show(now, 'traderspost.json')
+    const shown = [...readPage(page).screenshots, ...Object.values(readPieces(page)).map(({ picture }) => picture), icon, expo === undefined ? undefined : join(String(client?.folder ?? '.'), String(expo))].flatMap(path => (typeof path === 'string' ? [join(path)] : []))
     add('The pictures of its page changed', changed.filter(path => shown.includes(path)))
     add('The way it starts or its page changed', changed.filter(path => is(path)(STARTS)))
 

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
-import { type Api, check, checkAll, list, type Look, parted, type Pull } from './check.ts'
+import { type Api, check, checkAll, list, type Look, parted, piecesOf, type Pull } from './check.ts'
 import { type App, canTrade, fileOf, fileRules, type Git, needsOf, pageRules, piecesAt, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'community-'))
@@ -273,6 +273,18 @@ test('indicators, strategies and components need no program, but have to be ther
     assert.deepEqual(await rulesOf('not-an-app', SET), ['Its traderspost.json says how to start it', 'It can be tried with demo data', 'Made with the App Kit or an SDK of TradersPost'])
     const { folder, git, all } = repository('no-component', { 'README.md': 'x', 'traderspost.json': SET['traderspost.json'], 'indicators/trend.ts': TREND })
     assert.deepEqual(missing(await fileRules(folder, all[0] ?? '', git, 'component')), ['At least one component'])
+})
+
+test('each piece can have words and a picture of its own', async () => {
+    const words = (pieces: object) => ({ 'docs/clock.png': 'x', 'traderspost.json': JSON.stringify({ listing: { category: 'Strategies', pieces } }) })
+    const good = { 'components/clock': { says: 'The time in New York', category: 'Other', picture: 'docs/clock.png' } }
+    const { folder, git, all } = repository('words', { ...SET, ...words(good) })
+    assert.deepEqual(missing(await fileRules(folder, all[0] ?? '', git, 'strategy')), [])
+    assert.deepEqual(piecesOf(folder, words(good)['traderspost.json'])[2], { kind: 'components', id: 'clock', name: 'Clock', needs: ['symbol', 'prices'], says: 'The time in New York', category: 'Other', picture: 'docs/clock.png' })
+    assert.deepEqual(await setRules('no-words', words({ 'components/gone': {} })), ['Words only for what is there'])
+    assert.deepEqual(await setRules('a-promise', words({ 'components/clock': { says: 'Makes 20% a month for you' } })), ['For each at most one sentence of 10 to 90 letters, without a link or a promise'])
+    assert.equal((await setRules('wrong', words({ 'components/clock': { category: 'Magic', picture: '../x.png' } }))).length, 2)
+    assert.deepEqual(piecesOf(folder, '').length, 3, 'nothing is needed')
 })
 
 test('a piece cannot reach out of itself', async () => {
