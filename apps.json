@@ -30,123 +30,259 @@
             "pieces": [
                 {
                     "kind": "components",
-                    "name": "Accounts"
+                    "id": "account-list",
+                    "name": "Accounts",
+                    "needs": [
+                        "accounts"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "All accounts"
+                    "id": "all-accounts",
+                    "name": "All accounts",
+                    "needs": [
+                        "accounts"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Every number"
+                    "id": "all-numbers",
+                    "name": "Every number",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Balance"
+                    "id": "balance",
+                    "name": "Balance",
+                    "needs": [
+                        "account"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Best hours"
+                    "id": "best-hours",
+                    "name": "Best hours",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "P&L by symbol"
+                    "id": "by-symbol",
+                    "name": "P&L by symbol",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Chart"
+                    "id": "chart",
+                    "name": "Chart",
+                    "needs": [
+                        "symbol",
+                        "chart"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Charts"
+                    "id": "charts",
+                    "name": "Charts",
+                    "needs": [
+                        "symbol",
+                        "grid"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Close and cancel"
+                    "id": "close-and-cancel",
+                    "name": "Close and cancel",
+                    "needs": [
+                        "symbol",
+                        "orders"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Closed trades"
+                    "id": "closed-trades",
+                    "name": "Closed trades",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Fill alerts"
+                    "id": "fill-alerts",
+                    "name": "Fill alerts",
+                    "needs": [
+                        "symbol",
+                        "signals"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "One-tap trading"
+                    "id": "one-tap",
+                    "name": "One-tap trading",
+                    "needs": [
+                        "symbol",
+                        "orders"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Open orders"
+                    "id": "open-orders",
+                    "name": "Open orders",
+                    "needs": [
+                        "symbol",
+                        "account"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Option chain"
+                    "id": "option-chain",
+                    "name": "Option chain",
+                    "needs": [
+                        "symbol",
+                        "orders",
+                        "sdk"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Order form"
+                    "id": "order-form",
+                    "name": "Order form",
+                    "needs": [
+                        "symbol",
+                        "orders"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Past orders"
+                    "id": "past-orders",
+                    "name": "Past orders",
+                    "needs": [
+                        "symbol",
+                        "history"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "P&L calendar"
+                    "id": "pnl-calendar",
+                    "name": "P&L calendar",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "P&L curve"
+                    "id": "pnl-curve",
+                    "name": "P&L curve",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Position"
+                    "id": "position",
+                    "name": "Position",
+                    "needs": [
+                        "symbol",
+                        "account"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Positions"
+                    "id": "positions",
+                    "name": "Positions",
+                    "needs": [
+                        "symbol",
+                        "account"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Quotes"
+                    "id": "quotes",
+                    "name": "Quotes",
+                    "needs": [
+                        "symbol",
+                        "prices",
+                        "account"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Results"
+                    "id": "results",
+                    "name": "Results",
+                    "needs": [
+                        "results"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: better inputs"
+                    "id": "test-better-inputs",
+                    "name": "Test: better inputs",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: luck"
+                    "id": "test-luck",
+                    "name": "Test: luck",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: months"
+                    "id": "test-months",
+                    "name": "Test: months",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: all numbers"
+                    "id": "test-numbers",
+                    "name": "Test: all numbers",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: performance"
+                    "id": "test-performance",
+                    "name": "Test: performance",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: results"
+                    "id": "test-results",
+                    "name": "Test: results",
+                    "needs": [
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: setup"
+                    "id": "test-setup",
+                    "name": "Test: setup",
+                    "needs": [
+                        "symbol",
+                        "account",
+                        "test"
+                    ]
                 },
                 {
                     "kind": "components",
-                    "name": "Test: trades"
+                    "id": "test-trades",
+                    "name": "Test: trades",
+                    "needs": [
+                        "test"
+                    ]
                 }
             ],
             "needs": [
