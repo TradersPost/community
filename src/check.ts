@@ -1,10 +1,10 @@
 // Looks at what is sent in, and makes the list. GitHub runs it from `main`, never from a pull request, and it runs nothing of an app.
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { promisify } from 'node:util'
-import { type App, canTrade, fileOf, fileRules, type Git, isSame, needsOf, ownerOf, piecesAt, readApp, readPage, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
+import { type App, canTrade, fileOf, fileRules, type Git, isSame, needsOf, ownerOf, piecesAt, placeOf, readApp, readPage, readPieces, type Repository, repositoryRules, type Rule, risks, wordRules } from './rules.ts'
 
 const run = promisify(execFile)
 export const PLACE = 'TradersPost/community'
@@ -226,7 +226,14 @@ export async function list(git: Git, more: (app: App) => Promise<object>): Promi
  */
 export const parted = (all: object[]): { apps: object[]; pieces: object[] } => ({ apps: all.filter(one => !('kind' in one)), pieces: all.filter(one => 'kind' in one) })
 
-/** What is in its code: whether it can place orders, and for what is no app each piece by its name and what its components ask for. */
+/** Each indicator, strategy and component in a folder, with what its maker says of it in traderspost.json. */
+export function piecesOf(folder: string, listing: string): object[] {
+    const words = readPieces(listing)
+
+    return piecesAt(folder).map(one => ({ kind: one.folder, id: one.id, name: one.name, needs: needsOf([one]), ...words[placeOf(one)] }))
+}
+
+/** What is in its code: whether it can place orders, and for what is no app each piece by itself and what its components ask for. */
 async function codeOf({ repository, commit, kind }: App): Promise<object> {
     const folder = await mkdtemp(join(tmpdir(), 'app-'))
     const git = gitIn(folder)
@@ -235,9 +242,7 @@ async function codeOf({ repository, commit, kind }: App): Promise<object> {
         await git('fetch', '--quiet', '--depth', '1', `https://github.com/${repository}.git`, commit)
         await git('checkout', '--quiet', '--detach', commit)
 
-        const pieces = kind === undefined ? [] : piecesAt(folder)
-
-        return { canTrade: canTrade(folder), ...(kind !== undefined && { pieces: pieces.map(one => ({ kind: one.folder, name: one.name })), needs: needsOf(pieces) }) }
+        return { canTrade: canTrade(folder), ...(kind !== undefined && { pieces: piecesOf(folder, await readFile(join(folder, 'traderspost.json'), 'utf8').catch(() => '')), needs: needsOf(piecesAt(folder)) }) }
     } finally {
         await rm(folder, { recursive: true, force: true })
     }
